@@ -12,8 +12,8 @@ data class UiReaderPreset(
 
 /** UI 层预设：决定最终显示时的默认档位、预取窗口等。 */
 data class UiPresets(
-    /** 当前 UI 风格；三加一里的哪一套。 */
-    val style: UiStyle = UiStyle.Default,
+    /** 传给最底层实现的主题参数；内置三加一，允许主题开发者扩展。 */
+    val theme: UiTheme = UiTheme.Default,
     val reader: UiReaderPreset = UiReaderPreset(),
 )
 

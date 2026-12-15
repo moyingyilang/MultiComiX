@@ -1,11 +1,11 @@
-# 第二层：UI 定义/预设
+# 中间层：UI 定义 / 预设
 
-> 这一层只定义「界面要显示什么、用哪套界面语言」，不依赖 Android/Compose；
-> 最底层是**实现层**：负责把第二层的定义渲染成具体组件，播放器负责图像/音频/视频/文本。
+> 上方输入层给「数据」，中间层定义「该显示什么」，最底层接收参数决定「如何显示」。
+> 中间层不写死外观；最底层实现接收主题与显示参数，主题开发和显示实现都有最大自由。
 
-## 一、三加一 UI 风格
+## 一、三加一主题预设
 
-第二层固定四套 UI 风格（`UiStyle`）：
+中间层提供四份内置的**主题参数**（`UiTheme`），交给最底层实现解释：
 
 | id | 名称 | 说明 |
 | --- | --- | --- |
@@ -14,22 +14,26 @@
 | `miuix` | Miuix | HyperOS / MIUI 的大圆角实心卡片与弹性反馈 |
 | `endfield` | Endfield UI | 工业科幻风格：硬朗几何、警示色、仪表式信息层级 |
 
-这四套风格只在第二层定义（`ui-core` 的 `UiStyle` / `UiStylePreset`），
-最底层实现按它们注册；不再把 JMNeXt 的五个旧风格（WindowGlass/Translucent/FlatBlur/
-Miuix/Material）当作第二层的定义。
+四份预设只是 `UiTheme` 数据（`id / label / params`），**不是封闭枚举**：
+主题开发者可以新增 id 与 `params`，由最底层实现自行解释。
+JMNeXt 的五个旧风格（WindowGlass/Translucent/FlatBlur/Miuix/Material）是最底层的实现参数，
+不在中间层当定义。
 
-## 二、第二层包含什么
+## 二、中间层包含什么
 
-- 内容到展示的映射：`UiContent`、`UiUnit`、`UiDetail`、`UiMedia`；
-- 预设：UI 风格（`UiStyle`）、阅读器的画质/预取窗口（`UiPresets.reader`）；
+- 定义「显示什么」：`UiContent`、`UiUnit`、`UiDetail`、`UiMedia` 等展示模型；
+- 预设：主题参数（`UiPresets.theme` / `UiTheme`）、阅读器的画质/预取窗口（`UiPresets.reader`）；
 - 中转：`UiSourceSession` / `ContentSourceBridge`，把 `ContentSource` 结果转成 UI 模型；
 - 界面定义：导航项（`UiNavEntry`）、能力剪空、登录字段展示、媒体档位展示。
 
 ## 三、边界（从下往上）
 
-- **最底层（实现）**：Compose 主题、组件、列表/详情/播放页与 Image/Audio/Video/Text 播放器；
-- **中间层（UI 定义/预设）**：只声明风格、预设、UI 模型与中转，不 import Compose/Android；
+- **最底层（显示实现）**：接收主题参数与显示参数，实现「如何显示」。
+  Compose 主题/组件、列表/详情/播放页与 Image/Audio/Video/Text 播放器都在这里；
+- **中间层（UI 定义/预设）**：定义「该显示什么」——UI 模型、中转、预设、导航与能力显隐；
+  不 import Compose/Android，不写死具体主题外观；
 - **输入层（数据源标准化接口）**：`ContentSource` 与可选扩展接口，只负责内容与媒体，不含界面语言。
 
 当前 `app-android/ui/theme` 里的 `ThemeStyle` 是 JMNeXt 遗留下来的五套实现参数；
-在补最底层实现时收敛为这四套，第二层的 `UiStyle` 是唯一来源。
+在补最底层实现时，三加一四份主题预设从中间层的 `UiTheme` 参数接入，
+实现可以支持更多自定义主题参数，中间层不限制主题开发的发挥。
