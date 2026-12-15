@@ -17,8 +17,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.multicomix.android.ui.components.ComicCard
 import com.multicomix.android.ui.components.jmAnimateItem
-import com.multicomix.core.model.Comic
-import com.multicomix.core.model.Section
+import com.multicomix.uicore.model.UiContent
+import com.multicomix.uicore.model.UiSection
 
 /**
  * 结果列表（首页分区与搜索结果共用）。
@@ -29,13 +29,13 @@ import com.multicomix.core.model.Section
  *   观感与真应用差很远；
  * - **无分区时**（搜索/收藏）：就是竖排列表。
  *
- * 只吃 `core` 的模型，卡片用搬迁自 JMNeXt 的 [ComicCard]。
+ * 只吃中间 UI 层的模型，卡片用搬迁自 JMNeXt 的 [ComicCard]。
  */
 @Composable
 fun ComicResults(
-    sections: List<Section>,
-    results: List<Comic>,
-    onOpen: (Comic) -> Unit,
+    sections: List<UiSection>,
+    results: List<UiContent>,
+    onOpen: (UiContent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 横向卡片宽度：手机上大约一屏露出 2.5 张，与常见漫画应用一致

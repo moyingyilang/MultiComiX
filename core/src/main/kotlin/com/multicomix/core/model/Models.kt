@@ -95,11 +95,18 @@ data class ReaderPayload(
 data class ImageRequest(
     val url: String,
     val headers: Map<String, String> = emptyMap(),
-    val unscramble: UnscrambleSpec? = null,
+    val transform: ImageTransform? = null,
 )
 
-/** 打乱图还原参数（源私有逻辑，放在这里是为了让界面层不必知道细节）。 */
-data class UnscrambleSpec(val seed: String, val index: Int)
+/**
+ * 像素变换（例如 JM 的切片还原）。
+ *
+ * 源把自己的算法包成这个函数交给上层：画面层只负责「解码→调用变换→显示」，
+ * 不再需要认识某个源的算法类，也不用去读 `PageRef.extra` 里的私有键。
+ */
+fun interface ImageTransform {
+    fun apply(pixels: IntArray, width: Int, height: Int): IntArray
+}
 
 enum class ImageQuality { LOW, MEDIUM, HIGH, ORIGINAL }
 

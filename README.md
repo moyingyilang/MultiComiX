@@ -39,7 +39,7 @@ MultiComiX 与 JMNeXt 是两个独立项目：JMNeXt 继续按单源维护与发
 | `pica` | PicACG | 私有 API、请求签名与时间同步 |
 | `eh` | E-Hentai | 网页站点（登录态、分页、反爬） |
 
-**统一的部分**：一套界面、一套 `ComicSource` 接口、一套错误类型，以及一处凭据保护
+**统一的部分**：一套界面、一套通用的 `ContentSource` 接口（旧的漫画 `ComicSource` 经适配器隔离）、一套错误类型，以及一处凭据保护
 （沿用 JMNeXt 的 `SecureStore` 与 `SecretKeyProvider`）。
 
 **不做形式统一的部分**：EH 的「页」与另两家的「章」不是同一概念，JM 的图片需要按算法还原，
@@ -179,6 +179,7 @@ export TRICOMIX_PICA_SIGNINGKEY=…
 | 文件 | 内容 |
 | --- | --- |
 | [`docs/status.md`](docs/status.md) | **新接手者优先阅读**：现状、环境问题、常用命令、过程教训、后续顺序 |
+| [`docs/standard-interface.md`](docs/standard-interface.md) | 初步标准化接口：通用内容/媒体模型、JMNeXt 遗产适配、音视频参考系 |
 | [`docs/unverified.md`](docs/unverified.md) | 证据账本：哪些经过真实环境验证，哪些没有 |
 | [`docs/ui-port-plan.md`](docs/ui-port-plan.md) | 界面搬迁方案：JMNeXt 屏幕清单、逐屏改写清单与三处接口缺口 |
 | [`docs/design.md`](docs/design.md) | 设计草案：源接口、统一模型与各家映射、工程规则 |

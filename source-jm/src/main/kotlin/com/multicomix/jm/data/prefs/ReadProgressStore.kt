@@ -1,5 +1,7 @@
 package com.multicomix.jm.data.prefs
 
+import com.multicomix.core.platform.KeyValueStore
+
 import com.multicomix.jm.data.remote.JmJson
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer

@@ -10,4 +10,5 @@ dependencies {
     // 只用标准库：ComicSource 的 suspend 来自语言本身，暂不引入 kotlinx-coroutines，
     // 这样 core 可以在完全离线的环境里构建与测试。
     testImplementation(kotlin("test"))
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
 }

@@ -1,0 +1,99 @@
+package com.multicomix.uicore.model
+
+/** UI 层自己的能力定义；由中转层从源的 Capability 映射而来。 */
+enum class UiCapability(val label: String) {
+    LOGIN("登录"),
+    SEARCH("搜索"),
+    FAVORITES("收藏"),
+    HISTORY("历史"),
+    HOME("首页"),
+    DOWNLOAD("下载"),
+    FAVORITE_WRITE("收藏写入"),
+    FOLLOW("追更"),
+    LYRICS("歌词"),
+}
+
+enum class UiContentKind { COMIC, NOVEL, MUSIC, VIDEO, OTHER }
+
+enum class UiMediaKind { IMAGE, AUDIO, VIDEO, TEXT }
+
+data class UiCredentialField(
+    val key: String,
+    val label: String,
+    val secret: Boolean = false,
+)
+
+data class UiSourceInfo(
+    val id: String,
+    val displayName: String,
+    val capabilities: Set<UiCapability>,
+    val credentialFields: List<UiCredentialField> = emptyList(),
+)
+
+/** 作品/曲目/视频/小说的统一列表显示模型。 */
+data class UiContent(
+    val id: String,
+    val sourceId: String,
+    val kind: UiContentKind = UiContentKind.COMIC,
+    val title: String,
+    /** 作者、歌手、画师等多值统一放这里。 */
+    val creators: List<String> = emptyList(),
+    val coverUrl: String? = null,
+    val description: String? = null,
+    val tags: List<String> = emptyList(),
+    val durationText: String? = null,
+    val isFavorite: Boolean = false,
+    val liked: Boolean = false,
+)
+
+data class UiSection(val title: String, val items: List<UiContent>)
+
+data class UiPaged(val items: List<UiContent>, val page: Int, val hasMore: Boolean)
+
+/** 章节/曲目/单集/版本统一为 UI 单元；标题已由中转层补好显示文案。 */
+data class UiUnit(
+    val id: String,
+    val title: String,
+    val order: Int,
+    val mediaKind: UiMediaKind = UiMediaKind.IMAGE,
+)
+
+data class UiDetail(
+    val content: UiContent,
+    val creators: List<String> = emptyList(),
+    val tags: List<String> = emptyList(),
+    val description: String? = null,
+    val units: List<UiUnit> = emptyList(),
+    val isFavorite: Boolean = false,
+    val liked: Boolean = false,
+    val likeCount: Int = 0,
+)
+
+/** 播放器要应用的像素变换（例如反切片），由源封装后交给底层。 */
+fun interface UiPixelTransform {
+    fun apply(pixels: IntArray, width: Int, height: Int): IntArray
+}
+
+/**
+ * 底层被调用层的最终输入：类型、URL/文本、请求头、变换。
+ * 播放器/图片加载器不再认识任何图源。
+ */
+data class UiMedia(
+    val kind: UiMediaKind,
+    val url: String = "",
+    val headers: Map<String, String> = emptyMap(),
+    val transform: UiPixelTransform? = null,
+    val mime: String? = null,
+    val text: String? = null,
+)
+
+/** 媒体档位（画质/清晰度/版本）；交给底层或选择器使用。 */
+data class UiMediaOption(
+    val id: String,
+    val label: String,
+    val group: String? = null,
+)
+
+data class UiPage(val index: Int)
+
+data class UiSession(val displayName: String? = null)

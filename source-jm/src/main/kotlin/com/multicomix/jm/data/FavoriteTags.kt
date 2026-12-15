@@ -1,6 +1,6 @@
 package com.multicomix.jm.data
 
-import com.multicomix.jm.data.prefs.KeyValueStore
+import com.multicomix.core.platform.KeyValueStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

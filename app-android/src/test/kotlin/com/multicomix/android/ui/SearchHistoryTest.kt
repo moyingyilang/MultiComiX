@@ -1,6 +1,6 @@
 package com.multicomix.android.ui
 
-import com.multicomix.jm.data.prefs.KeyValueStore
+import com.multicomix.core.platform.KeyValueStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

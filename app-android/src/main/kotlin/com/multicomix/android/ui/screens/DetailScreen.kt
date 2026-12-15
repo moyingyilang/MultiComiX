@@ -25,49 +25,44 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.multicomix.core.model.Chapter
-import com.multicomix.android.ui.components.LoadingBox
-import com.multicomix.android.ui.components.ErrorBox
-import com.multicomix.android.ui.components.MessageState
-import com.multicomix.core.model.Comic
-import com.multicomix.core.model.PageRef
-import com.multicomix.core.source.Capability
-import com.multicomix.core.source.ComicSource
+import com.multicomix.uicore.bridge.UiReader
+import com.multicomix.uicore.bridge.UiSourceSession
+import com.multicomix.uicore.model.UiCapability
+import com.multicomix.uicore.model.UiContent
+import com.multicomix.uicore.model.UiDetail
+import com.multicomix.uicore.model.UiUnit
+import com.multicomix.uicore.preset.capabilityHint
 import kotlinx.coroutines.launch
 
 /**
  * 详情屏（搬迁自 JMNeXt 的 `DetailScreen`，按 `docs/ui-port-plan.md` 第九节的清单适配）。
  *
- * 只认 `core` 的模型与 [ComicSource]：原实现里的 `AlbumDetail` / `ListItem` / 跟踪 / 点赞 /
- * 下载 / 收藏夹等都未进入统一接口，因此这里**不显示**对应入口 —— 按能力显隐，
- * 而不是给一个点了没反应的按钮。
- *
- * 章节规则与 JMNeXt 原文一致（其注释亦如此记载）：
- * - 多章节：列出全部；
- * - 单章节：等价于"从头开始"；
- * - **无章节**：调用方已用作品 id 合成唯一章节（见 `MainActivity.openDetail`）。
+ * 只认中间 UI 层的 [UiDetail] 与 [UiSourceSession]。章节归一（单篇合成章节）已在源适配器完成，
+ * 取图/阅读会话由中转层创建；原实现里的跟踪、点赞、下载、收藏夹等未进入统一接口，
+ * 因此这里不显示对应入口。
  */
 @Composable
 fun DetailRoute(
-    comic: Comic,
-    chapters: List<Chapter>,
+    detail: UiDetail,
     lastChapterId: String? = null,
-    source: ComicSource,
+    source: UiSourceSession,
     onBack: () -> Unit,
-    onOpenReader: (Comic, Chapter, List<PageRef>) -> Unit,
+    onOpenReader: (UiContent, UiUnit, UiReader) -> Unit,
     onStatus: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    val comic = detail.content
+    val chapters = detail.units
 
-    fun open(chapter: Chapter) {
+    fun open(chapter: UiUnit) {
         busy = true
         onStatus("载入页列表…")
         scope.launch {
-            source.pages(chapter.id).fold(
-                onSuccess = { pages ->
-                    onStatus("共 ${pages.size} 页")
-                    onOpenReader(comic, chapter, pages)
+            source.openReader(chapter.id).fold(
+                onSuccess = { reader ->
+                    onStatus("共 ${reader.pages.size} 页")
+                    onOpenReader(comic, chapter, reader)
                 },
                 onFailure = { onStatus("页列表失败：${it.message}") },
             )
@@ -78,7 +73,7 @@ fun DetailRoute(
     Column(Modifier.fillMaxSize()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onBack) { Text("返回") }
-            if (source.capabilities.contains(Capability.FAVORITE_WRITE)) {
+            if (source.info.capabilities.contains(UiCapability.FAVORITE_WRITE)) {
                 Button(
                     enabled = !busy,
                     onClick = {
@@ -116,19 +111,18 @@ fun DetailRoute(
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium,
                 )
-                comic.author?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium)
+                detail.creators.ifEmpty { comic.creators }.forEach { author ->
+                    Text(author, style = MaterialTheme.typography.bodyMedium)
                 }
-                // 详情简介（core.Comic 自带，JMNeXt 的详情页也有这一段）
-                comic.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                (detail.description ?: comic.description)?.takeIf { it.isNotBlank() }?.let { desc ->
                     Text(desc, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
                 }
-                if (comic.tags.isNotEmpty()) {
-                    Text(comic.tags.joinToString("　"), style = MaterialTheme.typography.bodySmall)
+                detail.tags.ifEmpty { comic.tags }.takeIf { it.isNotEmpty() }?.let { tags ->
+                    Text(tags.joinToString("　"), style = MaterialTheme.typography.bodySmall)
                 }
                 // 该源缺什么能力就写出来（目标要求"按能力显隐，或明确提示该源不支持"）
                 Text("章节数：${chapters.size}", style = MaterialTheme.typography.labelSmall)
-                capabilityHint(source.capabilities).takeIf { it.isNotEmpty() }?.let {
+                capabilityHint(source.info.capabilities).takeIf { it.isNotEmpty() }?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 }
                 if (busy) CircularProgressIndicator(Modifier.padding(vertical = 6.dp))
@@ -142,25 +136,11 @@ fun DetailRoute(
                     Column(
                         Modifier.fillMaxWidth().clickable(enabled = !busy) { open(chapter) }.padding(12.dp),
                     ) {
-                        Text((chapter.name ?: "").ifBlank { "第 ${chapter.order + 1} 话" })
+                        Text(chapter.title)
                     }
                     Divider()
                 }
             }
         }
     }
-}
-
-/** 与搜索页使用同一份能力提示，避免两处措辞不一致。 */
-internal fun capabilityHint(caps: Set<Capability>): String {
-    val labels = listOf(
-        Capability.HOME to "首页",
-        Capability.SEARCH to "搜索",
-        Capability.FAVORITES to "收藏",
-        Capability.LOGIN to "登录",
-        Capability.HISTORY to "历史",
-        Capability.DOWNLOAD to "下载",
-    )
-    val missing = labels.filterNot { caps.contains(it.first) }.map { it.second }
-    return if (missing.isEmpty()) "" else "该源不支持：" + missing.joinToString("、")
 }

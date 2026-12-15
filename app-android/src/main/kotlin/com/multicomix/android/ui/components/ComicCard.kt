@@ -15,17 +15,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.multicomix.android.ui.theme.jmShape
-import com.multicomix.core.model.Comic
+import com.multicomix.uicore.model.UiContent
 
 /**
  * 列表里的作品卡片。
  *
- * **这是"底层可切换"的关键接口面**：它只吃 `core.Comic`，不认识任何源的具体类型
- * （主项目里的版本吃的是 JM 的 `ListItem`，所以必须改写 —— 只改这一个类型，卡片的观感照旧）。
+ * **这是"底层可切换"的关键接口面**：它只吃中间 UI 层的 [UiContent]，
+ * 不认识任何图源，也不认识 core 的源模型。
  */
 @Composable
 fun ComicCard(
-    comic: Comic,
+    comic: UiContent,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -52,7 +52,7 @@ fun ComicCard(
             modifier = Modifier.padding(top = 6.dp),
         )
         Text(
-            text = comic.author ?: comic.tags.take(2).joinToString(" / "),
+            text = comic.creators.joinToString(" / ").ifBlank { comic.tags.take(2).joinToString(" / ") },
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

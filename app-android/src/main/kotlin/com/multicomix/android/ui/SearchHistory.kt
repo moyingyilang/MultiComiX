@@ -1,6 +1,6 @@
 package com.multicomix.android.ui
 
-import com.multicomix.jm.data.prefs.KeyValueStore
+import com.multicomix.core.platform.KeyValueStore
 
 /**
  * 搜索历史：去重、最近优先、有上限。

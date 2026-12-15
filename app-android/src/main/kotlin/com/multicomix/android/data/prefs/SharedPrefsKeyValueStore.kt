@@ -1,5 +1,5 @@
 package com.multicomix.android.data.prefs
-import com.multicomix.jm.data.prefs.KeyValueStore
+import com.multicomix.core.platform.KeyValueStore
 
 import android.content.Context
 import android.content.SharedPreferences

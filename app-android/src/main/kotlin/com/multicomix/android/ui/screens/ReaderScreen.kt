@@ -1,6 +1,5 @@
 package com.multicomix.android.ui.screens
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -20,48 +19,41 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import com.multicomix.android.LiteFeatures
-import com.multicomix.android.data.image.JmImage
 import com.multicomix.android.ui.components.ErrorBox
 import com.multicomix.android.ui.components.GlassSurface
 import com.multicomix.android.ui.components.LoadingBox
-import com.multicomix.core.model.Chapter
-import com.multicomix.core.model.Comic
-import com.multicomix.core.model.ImageQuality
-import com.multicomix.core.model.PageRef
-import com.multicomix.core.model.UnscrambleSpec
-import com.multicomix.core.source.ComicSource
-import kotlinx.coroutines.Dispatchers
+import com.multicomix.android.ui.media.ImageMediaPlayer
+import com.multicomix.uicore.bridge.UiReader
+import com.multicomix.uicore.bridge.UiSourceSession
+import com.multicomix.uicore.model.UiUnit
+import com.multicomix.uicore.model.UiMediaKind
+import com.multicomix.uicore.model.UiPage
+import com.multicomix.uicore.preset.UiReaderPreset
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import kotlin.math.abs
 
 /**
  * 阅读屏（搬迁自 JMNeXt 的 `ReaderScreen`）。
  *
- * 交互：**左右滑动翻页**（本轮补上，此前只能点按钮）；按钮保留，方便单手与误触恢复。
- * 与原项目一致的处理：反切片（[JmImage] 含 bands 预检）、按 [LiteFeatures] 窗口预取并节流、
- * 取图带浏览器 UA 与 Referer（EH 图片主机拒绝裸请求）。
- *
- * 尚未搬：双指缩放。只吃 `core` 与 [ComicSource]。
+ * 只消费中转层给的 [UiReader] / [UiPage] 与底层图片加载器；反切片、请求头、
+ * 章节 id 等源私有细节都在中转/源层处理完，本屏不再认识任何具体源。
+ * 交互：左右滑动翻页、按钮翻页、按 [UiReaderPreset] 的窗口预取。
  */
 @Composable
 fun ReaderRoute(
-    comic: Comic,
-    chapter: Chapter,
-    pages: List<PageRef>,
-    source: ComicSource,
+    chapter: UiUnit,
+    reader: UiReader,
+    preset: UiReaderPreset,
     onBack: () -> Unit,
     onStatus: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val pages = reader.pages
     var index by remember(chapter.id) { mutableStateOf(0) }
     var bitmap by remember(chapter.id, index) { mutableStateOf<ImageBitmap?>(null) }
     var imageError by remember(chapter.id, index) { mutableStateOf<String?>(null) }
@@ -73,14 +65,14 @@ fun ReaderRoute(
 
     // 控制条包进 JMNeXt 的玻璃容器（GlassSurface），与顶栏质感一致
     GlassSurface(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = onBack) { Text("返回") }
-        Button(enabled = index > 0, onClick = { go(-1) }) { Text("上一页") }
-        Button(enabled = index < pages.size - 1, onClick = { go(1) }) { Text("下一页") }
-    }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onBack) { Text("返回") }
+            Button(enabled = index > 0, onClick = { go(-1) }) { Text("上一页") }
+            Button(enabled = index < pages.size - 1, onClick = { go(1) }) { Text("下一页") }
+        }
     }
     Text(
-        "${index + 1} / ${pages.size}　预取 ${LiteFeatures.prefetchBefore}/${LiteFeatures.prefetchAfter}　左右滑动可翻页",
+        "${index + 1} / ${pages.size}　预取 ${preset.prefetchBefore}/${preset.prefetchAfter}　左右滑动可翻页",
         style = MaterialTheme.typography.labelSmall,
     )
 
@@ -89,20 +81,26 @@ fun ReaderRoute(
         LaunchedEffect(chapter.id, index) {
             bitmap = null
             imageError = null
-            source.imageRequest(page, ImageQuality.HIGH).fold(
-                onSuccess = { req ->
-                    val bmp = fetchCached("${chapter.id}#${req.url}", req.url, req.unscramble, page.extra["aid"]?.toIntOrNull())
-                    if (bmp == null) {
-                        imageError = "图片下载或解码失败"
+            reader.media(page, preset.imageQuality).fold(
+                onSuccess = { media ->
+                    if (media.kind != UiMediaKind.IMAGE) {
+                        imageError = "暂不支持该媒体类型：${media.kind}"
                     } else {
-                        bitmap = bmp
-                        onStatus("${index + 1}/${pages.size}")
-                        prefetch(scope, source, pages, index, chapter.id)
+                        val bmp = ImageMediaPlayer.load(media, cacheKey = "${chapter.id}#${media.url}")
+                        if (bmp == null) {
+                            imageError = "图片下载或解码失败"
+                        } else {
+                            bitmap = bmp
+                            onStatus("${index + 1}/${pages.size}")
+                            prefetch(scope, reader, pages, index, chapter.id, preset)
+                        }
                     }
                 },
                 onFailure = { imageError = "取图失败：${it.message}" },
             )
         }
+    } else {
+        imageError = "页不存在"
     }
 
     when {
@@ -133,62 +131,27 @@ fun ReaderRoute(
     }
 }
 
-private val imageClient = OkHttpClient()
-
-/** 按页缓存：键含图片地址（地址自带 hath 等信息，足以唯一标识一页）。 */
-private val pageCache = mutableMapOf<String, ImageBitmap>()
-
-private suspend fun fetchCached(
-    key: String,
-    url: String,
-    spec: UnscrambleSpec?,
-    aid: Int?,
-): ImageBitmap? {
-    pageCache[key]?.let { return it }
-    val raw = withContext(Dispatchers.IO) {
-        runCatching {
-            imageClient.newCall(
-                Request.Builder().url(url)
-                    .header(
-                        "User-Agent",
-                        "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
-                    )
-                    .header("Referer", "https://e-hentai.org/")
-                    .build(),
-            ).execute().use { resp ->
-                val bytes = resp.body?.bytes() ?: return@use null
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            }
-        }.getOrNull()
-    } ?: return null
-    val out = if (spec != null && aid != null) {
-        runCatching { JmImage.unscramble(raw, aid, spec.seed) }.getOrDefault(raw)
-    } else {
-        raw
-    }
-    val image = out.asImageBitmap()
-    pageCache[key] = image
-    return image
-}
-
-/** 按 LiteFeatures 的窗口预取相邻页；失败静默（尽力而为，不打断阅读）。 */
+/** 按预设窗口预取相邻页；失败静默（尽力而为，不打断阅读）。 */
 private fun prefetch(
-    scope: kotlinx.coroutines.CoroutineScope,
-    source: ComicSource,
-    pages: List<PageRef>,
+    scope: CoroutineScope,
+    reader: UiReader,
+    pages: List<UiPage>,
     current: Int,
     chapterId: String,
+    preset: UiReaderPreset,
 ) {
-    val targets = ((current - LiteFeatures.prefetchBefore)..(current + LiteFeatures.prefetchAfter))
+    val targets = ((current - preset.prefetchBefore)..(current + preset.prefetchAfter))
         .filter { it != current && it in pages.indices }
     if (targets.isEmpty()) return
     scope.launch {
         for (i in targets) {
-            kotlinx.coroutines.delay(500)
-            val p = pages.getOrNull(i) ?: continue
+            delay(500)
+            val page = pages.getOrNull(i) ?: continue
             runCatching {
-                source.imageRequest(p, ImageQuality.HIGH).getOrNull()?.let { req ->
-                    fetchCached("$chapterId#${req.url}", req.url, req.unscramble, p.extra["aid"]?.toIntOrNull())
+                reader.media(page, preset.imageQuality).getOrNull()?.let { media ->
+                    if (media.kind == UiMediaKind.IMAGE) {
+                        ImageMediaPlayer.load(media, cacheKey = "$chapterId#${media.url}")
+                    }
                 }
             }
         }

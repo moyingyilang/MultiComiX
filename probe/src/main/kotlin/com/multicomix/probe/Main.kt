@@ -77,9 +77,11 @@ fun main(args: Array<String>) = runBlocking {
     }
 }
 
-/** 登录字段名两家不同（EH 用 username，Pica 用 email），两个键都填，由各源自己取。 */
+/** 登录字段由源的 credentialFields 声明，探针不再猜 key。 */
 private suspend fun doLogin(source: ComicSource, user: String, pass: String, onOk: (String) -> Unit) {
-    val credential = SourceCredential(mapOf("username" to user, "email" to user, "password" to pass))
+    val accountKey = source.credentialFields.firstOrNull { !it.secret }?.key ?: "username"
+    val secretKey = source.credentialFields.firstOrNull { it.secret }?.key ?: "password"
+    val credential = SourceCredential(mapOf(accountKey to user, secretKey to pass))
     source.login(credential).fold(
         onSuccess = { onOk(it.fields["username"] ?: "ok") },
         onFailure = { println("登录失败：${it::class.simpleName}: ${it.message}") },
@@ -139,7 +141,7 @@ private suspend fun drive(source: ComicSource, query: String?, page: Int, label:
     source.imageRequest(firstPage, ImageQuality.ORIGINAL).fold(
         onSuccess = { req ->
             println("第 1 页图片地址：${req.url}")
-            println("  含 hath: ${req.url.contains("hath=")}   反切片: ${req.unscramble != null}")
+            println("  含 hath: ${req.url.contains("hath=")}   有像素变换: ${req.transform != null}   请求头: ${req.headers.keys}")
         },
         onFailure = { printFailure("取图", it) },
     )
@@ -191,4 +193,3 @@ private fun parse(args: Array<String>): Map<String, String> {
     }
     return out
 }
-

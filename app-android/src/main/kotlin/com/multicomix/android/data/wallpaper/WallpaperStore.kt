@@ -2,7 +2,6 @@ package com.multicomix.android.data.wallpaper
 
 import android.content.Context
 import androidx.core.content.edit
-import com.multicomix.jm.data.remote.JmJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,11 +12,20 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+/** 壁纸接口响应可能多字段；宽容解析与主项目一致，但不再从 source-jm 借配置。 */
+private val WallpaperJson: Json = Json {
+    ignoreUnknownKeys = true
+    isLenient = true
+    explicitNulls = false
+    coerceInputValues = true
+}
 
 /**
  * 把 Bing 返回地址里的 `_宽x高` 段改成我们要的尺寸。
@@ -209,7 +217,7 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) {
         client.newCall(req).execute().use { resp ->
             val body = resp.body.string()
             if (!resp.isSuccessful) throw IllegalStateException("Bing 接口 HTTP ${resp.code}")
-            val parsed = JmJson.decodeFromString(BingResponse.serializer(), body)
+            val parsed = WallpaperJson.decodeFromString(BingResponse.serializer(), body)
             fetchedCredit = parsed.copyright
             val portrait = appContext.resources.configuration.orientation ==
                 android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -279,14 +287,14 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) {
     }
 
     private fun readCache(key: String): List<String> = runCatching {
-        JmJson.decodeFromString(
+        WallpaperJson.decodeFromString(
             ListSerializer(String.serializer()),
             prefs.getString(key, null) ?: "[]",
         )
     }.getOrDefault(emptyList())
 
     private fun writeCache(key: String, urls: List<String>) = prefs.edit {
-        putString(key, JmJson.encodeToString(ListSerializer(String.serializer()), urls))
+        putString(key, WallpaperJson.encodeToString(ListSerializer(String.serializer()), urls))
     }
 
     private fun today(): String =

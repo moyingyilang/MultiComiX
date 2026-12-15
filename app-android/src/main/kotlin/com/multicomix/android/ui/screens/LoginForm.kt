@@ -12,47 +12,42 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.multicomix.core.source.Capability
+import com.multicomix.uicore.model.UiCredentialField
 
 /**
- * 登录表单（从 `MainActivity` 抽出，理由与其它屏相同：界面代码不堆在脚手架里）。
+ * 登录表单（从 `MainActivity` 抽出）。
  *
- * 状态由调用方持有（用户名/密码/登录结果与忙碌标志都是 hoisted 参数），
- * 这样凭据的存放与提交策略仍由上层决定 —— 界面本身不接触持久化。
- *
- * 登录按钮按 [Capability.LOGIN] 显隐：源不支持登录时按钮直接不可用，
- * 而不是让使用者点了才发现。
+ * 字段、标签与是否密文全部来自中间 UI 层的 [UiCredentialField]，
+ * 界面不再按源名判断「Pica 用邮箱、其他用用户名」。状态由调用方持有。
  */
 @Composable
 fun LoginForm(
-    accountLabel: String,
-    user: String,
-    password: String,
+    fields: List<UiCredentialField>,
+    values: Map<String, String>,
     busy: Boolean,
     canLogin: Boolean,
     status: String,
-    onUserChange: (String) -> Unit,
-    onPasswordChange: (String) -> Unit,
+    onValueChange: (String, String) -> Unit,
     onLogin: () -> Unit,
     onLogout: () -> Unit,
 ) {
     Column {
-        OutlinedTextField(
-            value = user,
-            onValueChange = onUserChange,
-            label = { Text(accountLabel) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = password,
-            onValueChange = onPasswordChange,
-            label = { Text("密码（不会保存）") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-        )
+        fields.forEach { field ->
+            OutlinedTextField(
+                value = values[field.key].orEmpty(),
+                onValueChange = { onValueChange(field.key, it) },
+                label = { Text(field.label) },
+                singleLine = true,
+                visualTransformation = if (field.secret) {
+                    PasswordVisualTransformation()
+                } else {
+                    VisualTransformation.None
+                },
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            )
+        }
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = !busy && canLogin, onClick = onLogin) { Text("登录") }
             Button(enabled = !busy, onClick = onLogout) { Text("登出") }

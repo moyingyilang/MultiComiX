@@ -10,6 +10,7 @@ import com.multicomix.core.model.Paged
 import com.multicomix.core.model.Section
 import com.multicomix.core.source.Capability
 import com.multicomix.core.source.ComicSource
+import com.multicomix.core.source.CredentialField
 import com.multicomix.core.source.Session
 import com.multicomix.core.source.SourceCredential
 import com.multicomix.core.source.SourceError
@@ -31,6 +32,11 @@ class EhSource(
     override val id: String = "eh"
     override val displayName: String = "E-Hentai"
     override val capabilities: Set<Capability> = setOf(Capability.LOGIN, Capability.SEARCH, Capability.HOME, Capability.FAVORITES)
+
+    override val credentialFields: List<CredentialField> = listOf(
+        CredentialField(key = "username", label = "用户名"),
+        CredentialField(key = "password", label = "密码", secret = true),
+    )
 
     private val url = EhUrl(host)
 
@@ -122,7 +128,13 @@ class EhSource(
         } else {
             image.imageUrl
         }
-        ImageRequest(url = chosen)
+        ImageRequest(
+            url = chosen,
+            headers = mapOf(
+                "User-Agent" to client.userAgent,
+                "Referer" to "${host.baseUrl}/",
+            ),
+        )
     }
 
     override suspend fun favorites(page: Int): Result<Paged<Comic>> = src {

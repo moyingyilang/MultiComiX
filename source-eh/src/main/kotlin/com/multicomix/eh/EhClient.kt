@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
  */
 class EhClient(
     val cookieJar: EhCookieJar = EhCookieJar(),
-    private val userAgent: String = DEFAULT_UA,
+    val userAgent: String = DEFAULT_UA,
     http: OkHttpClient? = null,
 ) {
 

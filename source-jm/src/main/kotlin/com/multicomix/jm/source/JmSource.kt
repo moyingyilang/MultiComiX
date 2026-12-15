@@ -5,16 +5,18 @@ import com.multicomix.core.model.Comic
 import com.multicomix.core.model.ComicDetail
 import com.multicomix.core.model.ImageQuality
 import com.multicomix.core.model.ImageRequest
+import com.multicomix.core.model.ImageTransform
 import com.multicomix.core.model.PageRef
 import com.multicomix.core.model.Paged
 import com.multicomix.core.model.Section
-import com.multicomix.core.model.UnscrambleSpec
 import com.multicomix.core.source.Capability
 import com.multicomix.core.source.ComicSource
+import com.multicomix.core.source.CredentialField
 import com.multicomix.core.source.Session
 import com.multicomix.core.source.SourceCredential
 import com.multicomix.core.source.SourceError
 import com.multicomix.jm.data.JmRepository
+import com.multicomix.jm.data.image.ImageUnscramble
 import com.multicomix.jm.data.remote.dto.ListItem
 
 /**
@@ -33,6 +35,11 @@ class JmSource(private val repo: JmRepository) : ComicSource {
     override val displayName: String = "JMComic"
     override val capabilities: Set<Capability> =
         setOf(Capability.LOGIN, Capability.SEARCH, Capability.HOME, Capability.FAVORITE_WRITE)
+
+    override val credentialFields: List<CredentialField> = listOf(
+        CredentialField(key = "username", label = "用户名"),
+        CredentialField(key = "password", label = "密码", secret = true),
+    )
 
     override suspend fun login(credential: SourceCredential): Result<Session> = src {
         val u = credential.fields["username"] ?: throw SourceError.Auth("缺少 username")
@@ -59,6 +66,15 @@ class JmSource(private val repo: JmRepository) : ComicSource {
 
     override suspend fun detail(comicId: String): Result<ComicDetail> = src {
         val a = repo.album(comicId)
+        // 单篇作品没有章节：统一在适配器里合成一个以作品 id 为章节 id 的章节，
+        // 上层（详情/阅读）不再需要按源写"没有章节就用作品 id"的回退。
+        val series = if (a.series.isEmpty()) {
+            listOf(Chapter(id = a.id, name = a.name?.takeIf { it.isNotBlank() } ?: "第 1 话", order = 0))
+        } else {
+            a.series.mapIndexed { i, s ->
+                Chapter(id = s.id, name = s.name ?: "第 ${i + 1} 话", order = i)
+            }
+        }
         ComicDetail(
             comic = Comic(
                 sourceId = id,
@@ -69,9 +85,7 @@ class JmSource(private val repo: JmRepository) : ComicSource {
                 tags = a.tags,
                 description = a.description,
             ),
-            series = a.series.mapIndexed { i, s ->
-                Chapter(id = s.id, name = s.name ?: "第 ${i + 1} 话", order = i)
-            },
+            series = series,
         )
     }
 
@@ -99,14 +113,17 @@ class JmSource(private val repo: JmRepository) : ComicSource {
         val url = page.extra["url"] ?: throw SourceError.Parse("PageRef 缺少 url（是否用了别的源产生的 PageRef？）")
         val aid = page.extra["aid"]?.toIntOrNull()
         val scrambleId = page.extra["scrambleId"]?.toIntOrNull()
-        val unscramble = if (aid != null && scrambleId != null && repo.needsUnscramble(url, aid, scrambleId)) {
+        val transform = if (aid != null && scrambleId != null && repo.needsUnscramble(url, aid, scrambleId)) {
             // JMNeXt 传的是 image.fileNameStem（文件名去扩展名，如 "00001"）：
                 // 每一页的切片方式由 md5(aid + 该字符串) 决定，用 aid 当 seed 会还原失败。
-                UnscrambleSpec(seed = url.substringAfterLast('/').substringBeforeLast('.'), index = page.index)
+            val seed = url.substringAfterLast('/').substringBeforeLast('.')
+            ImageTransform { pixels, width, height ->
+                ImageUnscramble.unscramble(pixels, width, height, aid, seed)
+            }
         } else {
             null
         }
-        ImageRequest(url = url, unscramble = unscramble)
+        ImageRequest(url = url, transform = transform)
     }
 
     override suspend fun favorites(page: Int): Result<Paged<Comic>> =
@@ -157,4 +174,3 @@ private fun ListItem.toComic(repo: JmRepository): Comic = Comic(
     author = author,
     description = description,
 )
-

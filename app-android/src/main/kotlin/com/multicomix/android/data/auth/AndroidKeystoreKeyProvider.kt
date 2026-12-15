@@ -1,5 +1,5 @@
 package com.multicomix.android.data.auth
-import com.multicomix.jm.data.auth.SecretKeyProvider
+import com.multicomix.core.platform.SecretKeyProvider
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties

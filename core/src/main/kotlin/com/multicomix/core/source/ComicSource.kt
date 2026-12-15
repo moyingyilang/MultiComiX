@@ -21,10 +21,25 @@ enum class Capability {
      * 这是刻意的：不留点了没反应的入口。
      */
     FOLLOW,
+
+    /** 能否提供歌词（音频源的能力；漫画源默认没有）。 */
+    LYRICS,
 }
 
 /** 登录凭据。具体字段由各源解释（账号 / cookie 等）。 */
 data class SourceCredential(val fields: Map<String, String>)
+
+/**
+ * 登录表单字段声明。
+ *
+ * 界面按这个描述生成输入框、按 [key] 组装 [SourceCredential]，
+ * 从而不必写「Pica 用邮箱、其他用用户名」这类按源名分支的代码。
+ */
+data class CredentialField(
+    val key: String,
+    val label: String,
+    val secret: Boolean = false,
+)
 
 /** 一次会话（例如 token 或 cookie 集合）。 */
 data class Session(val fields: Map<String, String>)
@@ -49,12 +64,22 @@ sealed class SourceError(message: String) : Exception(message) {
  * 实现约定：
  * - 全部为 `suspend`，IO 自行切到合适的调度器；
  * - 失败以 [Result.failure] + [SourceError] 返回；
- * - 不缓存"界面状态"，只负责协议。
+ * - 不缓存"界面状态"，只负责协议；
+ * - `detail()` 返回的 `series` 对可读作品不应为空：单篇作品由源适配器
+ *   合成一个以作品 id 为章节 id 的章节，上层不再按源做回退；
+ * - `imageRequest()` 必须把所有取图所需信息放进返回的 [ImageRequest]：
+ *   请求头与像素变换，不把源私有细节留给界面。
  */
 interface ComicSource {
     val id: String
     val displayName: String
     val capabilities: Set<Capability>
+
+    /**
+     * 登录所需字段。支持 [Capability.LOGIN] 的源应声明；
+     * 默认空列表让未实现的源编译与行为不变。
+     */
+    val credentialFields: List<CredentialField> get() = emptyList()
 
     suspend fun login(credential: SourceCredential): Result<Session>
     suspend fun logout()

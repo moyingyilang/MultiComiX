@@ -4,9 +4,9 @@ import com.multicomix.core.source.ComicSource
 import com.multicomix.jm.data.JmRepository
 import com.multicomix.jm.data.auth.AuthStore
 import com.multicomix.jm.data.auth.SecureStore
-import com.multicomix.jm.data.auth.SecretKeyProvider
+import com.multicomix.core.platform.SecretKeyProvider
 import com.multicomix.jm.data.prefs.BlockStore
-import com.multicomix.jm.data.prefs.KeyValueStore
+import com.multicomix.core.platform.KeyValueStore
 import com.multicomix.jm.source.JmSource
 import kotlinx.coroutines.runBlocking
 import javax.crypto.KeyGenerator
@@ -86,7 +86,7 @@ fun main(args: Array<String>) = runBlocking {
 
     val page = pages.firstOrNull() ?: return@runBlocking
     source.imageRequest(page, com.multicomix.core.model.ImageQuality.ORIGINAL).fold(
-        onSuccess = { println("第 1 页：${it.url}   反切片=${it.unscramble != null}") },
+        onSuccess = { println("第 1 页：${it.url}   有像素变换=${it.transform != null}") },
         onFailure = { println("取图失败：${it.message}") },
     )
 }

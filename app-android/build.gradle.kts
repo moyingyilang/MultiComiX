@@ -44,6 +44,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":ui-core"))
     implementation(project(":source-jm"))
     implementation(project(":source-pica"))
     implementation(project(":source-eh"))

@@ -10,6 +10,7 @@ import com.multicomix.core.model.Paged
 import com.multicomix.core.model.Section
 import com.multicomix.core.source.Capability
 import com.multicomix.core.source.ComicSource
+import com.multicomix.core.source.CredentialField
 import com.multicomix.core.source.Session
 import com.multicomix.core.source.SourceCredential
 import com.multicomix.core.source.SourceError
@@ -30,6 +31,11 @@ class PicaSource(val client: PicaClient = PicaClient()) : ComicSource {
     override val displayName: String = "PicACG"
     override val capabilities: Set<Capability> =
         setOf(Capability.LOGIN, Capability.SEARCH, Capability.FAVORITES)
+
+    override val credentialFields: List<CredentialField> = listOf(
+        CredentialField(key = "email", label = "邮箱"),
+        CredentialField(key = "password", label = "密码", secret = true),
+    )
 
     override suspend fun login(credential: SourceCredential): Result<Session> = src {
         val email = credential.fields["email"] ?: credential.fields["username"]
@@ -100,8 +106,15 @@ class PicaSource(val client: PicaClient = PicaClient()) : ComicSource {
         val url = page.extra["url"] ?: throw SourceError.Parse("PageRef 缺少 url")
         // 档位在 PicACG 是 `image-quality` 请求头，属于请求层而不是 URL 层：
         // 所以这里把它落到客户端上，后续请求（含真正的图片下载）都会带上。
-        client.imageQuality = toPicaQuality(quality)
-        ImageRequest(url = url)
+        val picaQuality = toPicaQuality(quality)
+        client.imageQuality = picaQuality
+        ImageRequest(
+            url = url,
+            headers = mapOf(
+                "User-Agent" to PicaHeaders.USER_AGENT,
+                "image-quality" to picaQuality.value,
+            ),
+        )
     }
 
     /**
@@ -160,4 +173,3 @@ class PicaSource(val client: PicaClient = PicaClient()) : ComicSource {
     )
 
 }
-

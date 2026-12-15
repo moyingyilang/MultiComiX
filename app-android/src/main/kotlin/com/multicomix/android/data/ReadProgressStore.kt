@@ -1,6 +1,6 @@
 package com.multicomix.android.data
 
-import com.multicomix.jm.data.prefs.KeyValueStore
+import com.multicomix.core.platform.KeyValueStore
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.builtins.MapSerializer

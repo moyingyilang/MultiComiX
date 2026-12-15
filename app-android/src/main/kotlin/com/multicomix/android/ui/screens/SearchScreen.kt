@@ -32,11 +32,11 @@ import com.multicomix.android.ui.components.FloatingBottomBar
 import com.multicomix.android.ui.components.LoadMoreFooter
 import com.multicomix.android.ui.components.LoadingBox
 import com.multicomix.android.ui.components.MessageState
-import com.multicomix.core.model.Comic
-import com.multicomix.core.model.Paged
-import com.multicomix.core.model.Section
-import com.multicomix.core.source.Capability
-import com.multicomix.core.source.ComicSource
+import com.multicomix.uicore.bridge.UiSourceSession
+import com.multicomix.uicore.model.UiCapability
+import com.multicomix.uicore.model.UiContent
+import com.multicomix.uicore.model.UiSection
+import com.multicomix.uicore.preset.capabilityHint
 import kotlinx.coroutines.launch
 
 /** 底部导航的三个页签（对应源的三类列表）。 */
@@ -49,20 +49,16 @@ enum class SearchTab(val label: String) {
 /**
  * 搜索屏（搬迁自 JMNeXt 的 `SearchScreen`，按 `docs/ui-port-plan.md` 第六节的清单适配）。
  *
- * 底部导航用 JMNeXt 自家的 [FloatingBottomBar]，取代早先手搓的三颗按钮 —— 页签切换会
- * **按源能力自动取对应列表**：源没有首页能力时切过去也不会发请求，而是明确说明不支持。
- *
- * 只认 `core` 的模型与 [ComicSource]。原实现里的排序/日期筛选、热词、随机推荐在统一接口里
- * 没有位置，因此这里不显示（缺口已记入 `docs/ui-port-plan.md`）。
- * 搜索历史属于本机状态，由上层保存（[SearchHistory]）。
+ * 只认中间 UI 层的 `UiSourceSession` 与 `Ui*` 模型，不认识 `ComicSource` / core 模型；
+ * 能力、登录字段、章节与封面都来自中转层。原实现里的排序/日期筛选、热词、随机推荐
+ * 在统一接口里没有位置，因此这里不显示。
  */
 @Composable
 fun SearchRoute(
-    source: ComicSource,
-    sourceName: String,
+    source: UiSourceSession,
     history: SearchHistory,
     login: @Composable () -> Unit,
-    onOpen: (Comic) -> Unit,
+    onOpen: (UiContent) -> Unit,
     /** 外部（侧栏）请求切换到的页签；为 null 表示由本屏自行决定。 */
     requestedTab: SearchTab? = null,
     onRecentsChanged: () -> Unit = {},
@@ -72,8 +68,8 @@ fun SearchRoute(
     var query by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("正在载入首页…") }
-    var sections by remember { mutableStateOf<List<Section>>(emptyList()) }
-    var results by remember { mutableStateOf<List<Comic>>(emptyList()) }
+    var sections by remember { mutableStateOf<List<UiSection>>(emptyList()) }
+    var results by remember { mutableStateOf<List<UiContent>>(emptyList()) }
     var failed by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(1) }
 
@@ -81,39 +77,26 @@ fun SearchRoute(
     LaunchedEffect(requestedTab) { requestedTab?.let { tab = it } }
     var hasMore by remember { mutableStateOf(false) }
     var recents by remember { mutableStateOf(history.all()) }
-    val caps = source.capabilities
+    val caps = source.info.capabilities
+    val sourceId = source.info.id
 
-    fun run(what: String, fetch: suspend ComicSource.() -> Result<*>) {
+    fun loadHome() {
         busy = true
         failed = false
-        status = "$what…"
+        status = "首页…"
         scope.launch {
             try {
-                fetch(source).fold(
-                    onSuccess = { payload ->
-                        when (payload) {
-                            is List<*> -> {
-                                @Suppress("UNCHECKED_CAST")
-                                val secs = payload as List<Section>
-                                sections = secs
-                                results = secs.flatMap { it.items }
-                                status = "$what ${results.size} 条（${secs.size} 个分区）"
-                            }
-                            is Paged<*> -> {
-                                @Suppress("UNCHECKED_CAST")
-                                val paged = payload as Paged<Comic>
-                                sections = emptyList()
-                                results = if (paged.page <= 1) paged.items else results + paged.items
-                                page = paged.page
-                                hasMore = paged.hasMore
-                                status = "$what ${results.size} 条（第 ${paged.page} 页）"
-                            }
-                            else -> status = "$what：无法识别的返回类型"
-                        }
+                source.home().fold(
+                    onSuccess = { secs ->
+                        sections = secs
+                        results = secs.flatMap { it.items }
+                        page = 1
+                        hasMore = false
+                        status = "首页 ${results.size} 条（${secs.size} 个分区）"
                     },
                     onFailure = {
                         failed = true
-                        status = "${what}失败：${it.message}"
+                        status = "首页失败：${it.message}"
                     },
                 )
             } finally {
@@ -122,12 +105,68 @@ fun SearchRoute(
         }
     }
 
-    // 切页签时按能力取列表（没有该能力的源不会发请求）
-    LaunchedEffect(tab, sourceName) {
+    fun loadFavorites() {
+        busy = true
+        failed = false
+        status = "收藏…"
+        scope.launch {
+            try {
+                source.favorites(1).fold(
+                    onSuccess = { paged ->
+                        sections = emptyList()
+                        results = paged.items
+                        page = paged.page
+                        hasMore = paged.hasMore
+                        status = "收藏 ${results.size} 条"
+                    },
+                    onFailure = {
+                        failed = true
+                        status = "收藏失败：${it.message}"
+                    },
+                )
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun loadSearch(pageNo: Int, append: Boolean) {
+        val q = query
+        busy = true
+        failed = false
+        status = if (append) "更多…" else "搜索…"
+        scope.launch {
+            try {
+                source.search(q, pageNo).fold(
+                    onSuccess = { paged ->
+                        sections = emptyList()
+                        results = if (paged.page <= 1) paged.items else results + paged.items
+                        page = paged.page
+                        hasMore = paged.hasMore
+                        status = "搜索 ${results.size} 条（第 ${paged.page} 页）"
+                    },
+                    onFailure = {
+                        failed = true
+                        status = "搜索失败：${it.message}"
+                    },
+                )
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    // 切页签或切源时按能力取列表（没有该能力的源不会发请求）
+    LaunchedEffect(tab, sourceId) {
+        sections = emptyList()
+        results = emptyList()
+        page = 1
+        hasMore = false
+        failed = false
         when (tab) {
-            SearchTab.Home -> if (caps.contains(Capability.HOME)) run("首页") { home() }
-            SearchTab.Favorites -> if (caps.contains(Capability.FAVORITES)) run("收藏") { favorites(1) }
-            SearchTab.Search -> Unit
+            SearchTab.Home -> if (caps.contains(UiCapability.HOME)) loadHome() else status = "该源不支持首页"
+            SearchTab.Favorites -> if (caps.contains(UiCapability.FAVORITES)) loadFavorites() else status = "该源不支持收藏"
+            SearchTab.Search -> status = "输入关键词后搜索"
         }
     }
 
@@ -151,11 +190,11 @@ fun SearchRoute(
             }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    enabled = !busy && query.isNotBlank() && caps.contains(Capability.SEARCH),
+                    enabled = !busy && query.isNotBlank() && caps.contains(UiCapability.SEARCH),
                     onClick = {
                         recents = history.add(query)
                         onRecentsChanged()
-                        run("搜索") { search(query, 1) }
+                        loadSearch(1, append = false)
                     },
                 ) { Text("搜索") }
                 if (recents.isNotEmpty()) {
@@ -185,11 +224,10 @@ fun SearchRoute(
         }
 
         if (tab == SearchTab.Search && (hasMore || !busy)) {
-            // 用 JMNeXt 自家的 LoadMoreFooter：它在加载中显示进度、到底时说明"已到底"
             LoadMoreFooter(
                 loading = busy,
                 exhausted = !hasMore,
-                onLoadMore = { run("更多") { search(query, page + 1) } },
+                onLoadMore = { loadSearch(page + 1, append = true) },
             )
         }
 
@@ -206,8 +244,8 @@ fun SearchRoute(
 }
 
 /** 页签对应的能力（搜索页签没有额外能力要求）。 */
-private fun SearchTab.capability(): Capability = when (this) {
-    SearchTab.Home -> Capability.HOME
-    SearchTab.Favorites -> Capability.FAVORITES
-    SearchTab.Search -> Capability.SEARCH
+private fun SearchTab.capability(): UiCapability = when (this) {
+    SearchTab.Home -> UiCapability.HOME
+    SearchTab.Favorites -> UiCapability.FAVORITES
+    SearchTab.Search -> UiCapability.SEARCH
 }

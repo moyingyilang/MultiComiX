@@ -1,6 +1,7 @@
 package com.multicomix.jm.data.auth
 
-import com.multicomix.jm.data.prefs.KeyValueStore
+import com.multicomix.core.platform.KeyValueStore
+import com.multicomix.core.platform.SecretKeyProvider
 import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
 import javax.crypto.Cipher
