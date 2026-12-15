@@ -195,12 +195,25 @@ export TRICOMIX_PICA_SIGNINGKEY=…
 - **[seven332](https://github.com/seven332) 的 [EhViewer](https://github.com/seven332/EhViewer)**：
   EH 源的思路来源。本项目具体阅读的是一份第三方分支的反编译产物
   （应用包名 `com.xjs.ehviewer` 2.0.2.3，其资源引用
-  [xiaojieonly/Ehviewer_CN_SXJ](https://github.com/xiaojieonly/Ehviewer_CN_SXJ)），
+  [xiaojieonly/Ehviewer_CN_SXJ](https://github.com/xiaojieonly/Ehviewer_CN_SXJ)，GPL-3.0），
   仅作结构阅读与协议参考，解析与请求链路均为自行重写，不复制其代码
   （该系列多数没有许可证，属明确禁区，见 [`docs/design.md`](docs/design.md) 第 7 节与
   [`docs/eh-protocol.md`](docs/eh-protocol.md)）。
 - **[raoxwup](https://github.com/raoxwup) 的 [haka_comic](https://github.com/raoxwup/haka_comic)**
-  （GPL-3.0）：屏蔽与列表过滤的设计思路来源，未共用代码。
+  （GPL-3.0）：屏蔽与列表过滤的设计思路来源，也是漫画通用字段与能力（完结、页/话数、
+  评分、评论、权限开关等）的参考，未共用代码。
+- **[moyingyilang](https://github.com/moyingyilang) 的
+  [picacg-reversing](https://github.com/moyingyilang/picacg-reversing)**：
+  PicACG 协议与接口字段的逆向研究参考，未复制其实现。
+- **[lyswhut](https://github.com/lyswhut) 的
+  [lx-music-mobile](https://github.com/lyswhut/lx-music-mobile)**（Apache-2.0）：
+  音频标准化接口的参考——曲目元数据、音质档位、按档位取 URL、歌词与源 actions；
+  仅取字段与能力语义，未共用代码。
+- **[misaka10032w](https://github.com/misaka10032w) 的
+  [Han1meViewer](https://github.com/misaka10032w/Han1meViewer)**（Apache-2.0，原
+  [YenalyLiew/Han1meViewer](https://github.com/YenalyLiew/Han1meViewer)）：
+  视频标准化接口的参考——版本 × 清晰度、MIME、防盗链请求头、系列/关联与播放状态；
+  仅取模型语义，未共用代码。
 - **JMNeXt 致谢中的全部项目同样适用**：**[tiann](https://github.com/tiann) 的
   [KernelSU](https://github.com/tiann/KernelSU)**（悬浮底栏与四栏切换的几何）、
   **[moyingyilang](https://github.com/moyingyilang) 的
