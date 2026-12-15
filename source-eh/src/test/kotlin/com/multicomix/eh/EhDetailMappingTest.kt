@@ -39,23 +39,23 @@ class EhDetailMappingTest {
     }
 
     @Test
-    fun `详情映射为 Comic 与单个合成章节`() {
-        val cd = EhDetailMapping.toComicDetail("1234567|abc", detail, fallbackTitle = "兜底")
-        assertEquals("eh", cd.comic.sourceId)
-        assertEquals("1234567|abc", cd.comic.id)
-        assertEquals("作品标题", cd.comic.title)
-        assertEquals("https://ehgt.org/c.jpg", cd.comic.coverUrl)
-        assertEquals("alice", cd.comic.author)
-        assertEquals(listOf("artist/bob"), cd.comic.tags)
-        assertEquals(1, cd.series.size)
-        assertEquals("1234567|abc", cd.series[0].id)
-        assertEquals(0, cd.series[0].order)
+    fun `详情映射为通用 Content 与单个合成单元`() {
+        val cd = EhDetailMapping.toContentDetail("1234567|abc", detail, fallbackTitle = "兜底")
+        assertEquals("eh", cd.content.sourceId)
+        assertEquals("1234567|abc", cd.content.id)
+        assertEquals("作品标题", cd.content.title)
+        assertEquals("https://ehgt.org/c.jpg", cd.content.coverUrl)
+        assertEquals(listOf("alice"), cd.content.creators)
+        assertEquals(listOf("artist/bob"), cd.content.tags)
+        assertEquals(1, cd.units.size)
+        assertEquals("1234567|abc", cd.units[0].id)
+        assertEquals(0, cd.units[0].order)
     }
 
     @Test
     fun `标题缺失时用兜底值`() {
-        val cd = EhDetailMapping.toComicDetail("1|t", detail.copy(title = null), fallbackTitle = "兜底")
-        assertEquals("兜底", cd.comic.title)
+        val cd = EhDetailMapping.toContentDetail("1|t", detail.copy(title = null), fallbackTitle = "兜底")
+        assertEquals("兜底", cd.content.title)
     }
 }
 

@@ -1,6 +1,8 @@
 package com.multicomix.probe
 
-import com.multicomix.core.source.LegacyComicSource
+import com.multicomix.core.content.ContentSource
+import com.multicomix.core.content.MediaOptions
+import com.multicomix.core.content.MediaRequest
 import com.multicomix.jm.data.JmRepository
 import com.multicomix.jm.data.auth.AuthStore
 import com.multicomix.jm.data.auth.SecureStore
@@ -47,7 +49,7 @@ private class MemoryKeys : SecretKeyProvider {
     override fun aesKey(alias: String): SecretKey = key
 }
 
-private fun createJmSource(): LegacyComicSource {
+private fun createJmSource(): ContentSource {
     val secure = SecureStore(prefs = MemoryStore(), keys = MemoryKeys())
     val repository = JmRepository.create(
         authStore = AuthStore(secure),
@@ -68,25 +70,29 @@ fun main(args: Array<String>) = runBlocking {
         onFailure = { println("搜索失败：${it::class.simpleName}: ${it.message}"); return@runBlocking },
     )
     println("搜索取到 ${comics.size} 条")
-    comics.take(5).forEach { println("  [${it.id}] ${it.title}  作者=${it.author ?: "(无)"}") }
+    comics.take(5).forEach { println("  [${it.id}] ${it.title}  作者=${it.creators.joinToString(", ").ifBlank { "(无)" }}") }
     val first = comics.firstOrNull() ?: return@runBlocking
 
     val detail = source.detail(first.id).fold(
         onSuccess = { it },
         onFailure = { println("详情失败：${it.message}"); return@runBlocking },
     )
-    println("详情：${detail.comic.title}   章节数=${detail.series.size}   标签=${detail.comic.tags.take(4)}")
+    println("详情：${detail.content.title}   单元数=${detail.units.size}   标签=${detail.tags.take(4)}")
 
-    val chapter = detail.series.firstOrNull() ?: run { println("（无章节）"); return@runBlocking }
-    val pages = source.pages(chapter.id).fold(
+    val unit = detail.units.firstOrNull() ?: run { println("（无单元）"); return@runBlocking }
+    val media = source.media(unit.id).fold(
         onSuccess = { it },
-        onFailure = { println("页列表失败：${it.message}"); return@runBlocking },
+        onFailure = { println("媒体项失败：${it.message}"); return@runBlocking },
     )
-    println("页列表：${pages.size} 页   首项键=${pages.firstOrNull()?.extra?.keys}")
+    println("媒体项：${media.size} 项   首项键=${media.firstOrNull()?.extra?.keys}")
 
-    val page = pages.firstOrNull() ?: return@runBlocking
-    source.imageRequest(page, com.multicomix.core.model.ImageQuality.ORIGINAL).fold(
-        onSuccess = { println("第 1 页：${it.url}   有像素变换=${it.transform != null}") },
-        onFailure = { println("取图失败：${it.message}") },
+    val page = media.firstOrNull() ?: return@runBlocking
+    source.mediaRequest(page, MediaOptions.ORIGINAL).fold(
+        onSuccess = { req ->
+            if (req is MediaRequest.Image) {
+                println("第 1 页：${req.url}   有像素变换=${req.transform != null}")
+            }
+        },
+        onFailure = { println("取媒体失败：${it.message}") },
     )
 }

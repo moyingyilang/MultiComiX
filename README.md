@@ -39,7 +39,7 @@ MultiComiX 与 JMNeXt 是两个独立项目：JMNeXt 继续按单源维护与发
 | `pica` | PicACG | 私有 API、请求签名与时间同步 |
 | `eh` | E-Hentai | 网页站点（登录态、分页、反爬） |
 
-**统一的部分**：一套界面、一套通用的 `ContentSource` 接口（旧的漫画 `ComicSource` 经适配器隔离）、一套错误类型，以及一处凭据保护
+**统一的部分**：一套界面、一套通用的 `ContentSource` / 漫画 `ComicSource` 接口、一套错误类型，以及一处凭据保护
 （沿用 JMNeXt 的 `SecureStore` 与 `SecretKeyProvider`）。
 
 **不做形式统一的部分**：EH 的「页」与另两家的「章」不是同一概念，JM 的图片需要按算法还原，

@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class EhSourceMappingTest {
 
     @Test
-    fun `列表项映射为 Comic，id 编码 gid 与 token`() {
+    fun `列表项映射为通用 Content，id 编码 gid 与 token`() {
         val item = EhGalleryItem(
             gid = 1234567L,
             token = "abc123def",
@@ -22,20 +22,20 @@ class EhSourceMappingTest {
             uploader = "alice",
             tags = listOf("artist/bob"),
         )
-        val comic = item.toComic()
-        assertEquals("eh", comic.sourceId)
-        assertEquals("1234567|abc123def", comic.id)
-        assertEquals("标题", comic.title)
-        assertEquals("https://ehgt.org/t/x.jpg", comic.coverUrl)
-        assertEquals("alice", comic.author)
-        assertEquals(listOf("artist/bob"), comic.tags)
+        val content = item.toContent()
+        assertEquals("eh", content.sourceId)
+        assertEquals("1234567|abc123def", content.id)
+        assertEquals("标题", content.title)
+        assertEquals("https://ehgt.org/t/x.jpg", content.coverUrl)
+        assertEquals(listOf("alice"), content.creators)
+        assertEquals(listOf("artist/bob"), content.tags)
     }
 
     @Test
     fun `缺缩略图与上传者时为 null，不编造`() {
-        val comic = EhGalleryItem(gid = 1L, token = "t", title = "T").toComic()
-        assertEquals(null, comic.coverUrl)
-        assertEquals(null, comic.author)
+        val content = EhGalleryItem(gid = 1L, token = "t", title = "T").toContent()
+        assertEquals(null, content.coverUrl)
+        assertEquals(emptyList(), content.creators)
     }
 
     /**

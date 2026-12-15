@@ -3,6 +3,8 @@ package com.multicomix.probe
 import com.multicomix.eh.EhClient
 import com.multicomix.eh.EhHost
 import com.multicomix.eh.EhSource
+import com.multicomix.core.content.MediaOptions
+import com.multicomix.core.content.MediaRequest
 import kotlinx.coroutines.runBlocking
 import kotlin.system.exitProcess
 
@@ -32,12 +34,12 @@ fun main(args: Array<String>) {
         val detail = source.detail("$gid|$token").getOrElse {
             println("详情失败：${it.message}"); return@runBlocking
         }
-        println("  标题: ${detail.comic.title}")
-        println("  章节数: ${detail.series.size}")
-        val chapter = detail.series.firstOrNull() ?: run { println("无章节"); return@runBlocking }
+        println("  标题: ${detail.content.title}")
+        println("  单元数: ${detail.units.size}")
+        val chapter = detail.units.firstOrNull() ?: run { println("无单元"); return@runBlocking }
 
-        val pages = source.pages(chapter.id).getOrElse {
-            println("页列表失败：${it.message}"); return@runBlocking
+        val pages = source.media(chapter.id).getOrElse {
+            println("媒体项失败：${it.message}"); return@runBlocking
         }
         val withKey = pages.count { it.extra["imgkey"] != null }
         println("  页数: ${pages.size}   带 imgkey 的页数: $withKey")
@@ -48,9 +50,11 @@ fun main(args: Array<String>) {
         }
         // 抽查最后一页能否取到图片地址
         pages.lastOrNull()?.let { last ->
-            source.imageRequest(last, com.multicomix.core.model.ImageQuality.ORIGINAL).fold(
-                onSuccess = { println("  最后一页图片地址: ${it.url.take(120)}") },
-                onFailure = { println("  最后一页取图失败：${it.message}") },
+            source.mediaRequest(last, MediaOptions.ORIGINAL).fold(
+                onSuccess = {
+                    if (it is MediaRequest.Image) println("  最后一页图片地址: ${it.url.take(120)}")
+                },
+                onFailure = { println("  最后一页取媒体失败：${it.message}") },
             )
         }
     }

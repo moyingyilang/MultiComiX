@@ -1,8 +1,11 @@
 package com.multicomix.probe
 
-import com.multicomix.core.model.Comic
-import com.multicomix.core.model.ImageQuality
-import com.multicomix.core.source.LegacyComicSource
+import com.multicomix.core.content.Content
+import com.multicomix.core.content.ContentSource
+import com.multicomix.core.content.MediaKind
+import com.multicomix.core.content.MediaOptions
+import com.multicomix.core.content.MediaRef
+import com.multicomix.core.content.MediaRequest
 import com.multicomix.core.source.SourceCredential
 import com.multicomix.eh.EhClient
 import com.multicomix.eh.EhHost
@@ -19,7 +22,7 @@ import kotlinx.coroutines.runBlocking
  * ```
  * probe.sh eh "关键词" 1 dry                     # 只打印将要访问的地址，不联网
  * probe.sh eh "关键词" 1                         # 列表（首页/搜索）
- * probe.sh eh "关键词" 1 full                     # 完整链路：列表 -> 详情 -> 页列表 -> 取图
+ * probe.sh eh "关键词" 1 full                     # 完整链路：列表 -> 详情 -> 媒体项 -> 取媒体
  * probe.sh pica "关键词" 1 full user@x.com 密码   # 带登录（Pica 多数端点需要令牌）
  * probe.sh pica "" 1 fav user@x.com 密码          # 收藏
  * ```
@@ -70,7 +73,7 @@ fun main(args: Array<String>) = runBlocking {
 
         "jm" -> println(
             "JM 源需要 JMNeXt 的本地存储与鉴权组件（KeyValueStore / SecretKeyProvider / AuthStore），" +
-                "探针未装配。要测 JM 源请直接跑 JMNeXt 桌面端（同一份实现）。"
+                "探针未装配。要测 JM 源请跑 :probe:jmProbe。",
         )
 
         else -> println("未知源：$sourceName（可选 eh / pica / jm）")
@@ -78,7 +81,7 @@ fun main(args: Array<String>) = runBlocking {
 }
 
 /** 登录字段由源的 credentialFields 声明，探针不再猜 key。 */
-private suspend fun doLogin(source: LegacyComicSource, user: String, pass: String, onOk: (String) -> Unit) {
+private suspend fun doLogin(source: ContentSource, user: String, pass: String, onOk: (String) -> Unit) {
     val accountKey = source.credentialFields.firstOrNull { !it.secret }?.key ?: "username"
     val secretKey = source.credentialFields.firstOrNull { it.secret }?.key ?: "password"
     val credential = SourceCredential(mapOf(accountKey to user, secretKey to pass))
@@ -94,7 +97,7 @@ private fun printDry(urls: List<String>) {
     println("（dryRun：未发出任何请求）")
 }
 
-private suspend fun drive(source: LegacyComicSource, query: String?, page: Int, label: String, full: Boolean, fav: Boolean) {
+private suspend fun drive(source: ContentSource, query: String?, page: Int, label: String, full: Boolean, fav: Boolean) {
     println("能力: ${source.capabilities}")
 
     if (fav) {
@@ -105,7 +108,7 @@ private suspend fun drive(source: LegacyComicSource, query: String?, page: Int, 
         return
     }
 
-    val comics: List<Comic> = if (query.isNullOrBlank()) {
+    val contents: List<Content> = if (query.isNullOrBlank()) {
         source.home().fold(
             onSuccess = { it.flatMap { s -> s.items } },
             onFailure = { printFailure("$label 首页", it); return },
@@ -116,43 +119,50 @@ private suspend fun drive(source: LegacyComicSource, query: String?, page: Int, 
             onFailure = { printFailure("$label 搜索", it); return },
         )
     }
-    printItems(comics, label)
+    printItems(contents, label)
 
-    if (!full || comics.isEmpty()) return
-    val first = comics.first()
+    if (!full || contents.isEmpty()) return
+    val first = contents.first()
     println("--- 完整链路：${first.title} ---")
 
     val detail = source.detail(first.id).fold(
         onSuccess = { it },
         onFailure = { printFailure("详情", it); return },
     )
-    println("详情：${detail.comic.title}")
-    println("  作者: ${detail.comic.author ?: "(无)"}   标签: ${detail.comic.tags.take(5)}")
-    println("  章节数: ${detail.series.size}")
+    println("详情：${detail.content.title}")
+    println("  作者: ${detail.creators.joinToString(", ").ifBlank { "(无)" }}   标签: ${detail.tags.take(5)}")
+    println("  单元数: ${detail.units.size}")
 
-    val chapter = detail.series.firstOrNull() ?: run { println("  （没有章节，链路到此为止）"); return }
-    val pages = source.pages(chapter.id).fold(
+    val unit = detail.units.firstOrNull() ?: run { println("  （没有单元，链路到此为止）"); return }
+    val media = source.media(unit.id).fold(
         onSuccess = { it },
-        onFailure = { printFailure("页列表", it); return },
+        onFailure = { printFailure("媒体项", it); return },
     )
-    println("页列表：${pages.size} 页   首几页携带的键: ${pages.take(2).map { it.extra.keys }}")
+    println("媒体项：${media.size} 项   首几项携带的键: ${media.take(2).map { it.extra.keys }}")
 
-    val firstPage = pages.firstOrNull() ?: run { println("  （没有页，链路到此为止）"); return }
-    source.imageRequest(firstPage, ImageQuality.ORIGINAL).fold(
+    val firstMedia = media.firstOrNull() ?: run { println("  （没有媒体项，链路到此为止）"); return }
+    source.mediaRequest(firstMedia, MediaOptions.ORIGINAL).fold(
         onSuccess = { req ->
-            println("第 1 页图片地址：${req.url}")
-            println("  含 hath: ${req.url.contains("hath=")}   有像素变换: ${req.transform != null}   请求头: ${req.headers.keys}")
+            when (req) {
+                is MediaRequest.Image -> {
+                    println("第 1 页图片地址：${req.url}")
+                    println("  含 hath: ${req.url.contains("hath=")}   有像素变换: ${req.transform != null}   请求头: ${req.headers.keys}")
+                }
+                is MediaRequest.Audio -> println("音频地址：${req.url}")
+                is MediaRequest.Video -> println("视频地址：${req.url}")
+                is MediaRequest.Text -> println("文本长度：${req.text.length}")
+            }
         },
-        onFailure = { printFailure("取图", it) },
+        onFailure = { printFailure("取媒体", it) },
     )
 }
 
-private fun printItems(items: List<Comic>, label: String) {
+private fun printItems(items: List<Content>, label: String) {
     println("$label 取到 ${items.size} 条")
     if (items.isEmpty()) println("  （空列表：可能选择器与真实页面不符，或站点返回了验证/登录页）")
     items.take(10).forEach { c ->
         println("  [${c.id}] ${c.title}")
-        println("      封面: ${c.coverUrl ?: "(无)"}   作者: ${c.author ?: "(无)"}")
+        println("      封面: ${c.coverUrl ?: "(无)"}   作者: ${c.creators.joinToString(", ").ifBlank { "(无)" }}")
     }
 }
 

@@ -1,8 +1,10 @@
 package com.multicomix.eh
 
-import com.multicomix.core.model.Chapter
-import com.multicomix.core.model.Comic
-import com.multicomix.core.model.ComicDetail
+import com.multicomix.core.content.Content
+import com.multicomix.core.content.ContentDetail
+import com.multicomix.core.content.ContentKind
+import com.multicomix.core.content.ContentUnit
+import com.multicomix.core.content.MediaKind
 import com.multicomix.core.source.SourceError
 
 /**
@@ -23,23 +25,34 @@ internal object EhDetailMapping {
         return gid to parts[1]
     }
 
-    fun toComicDetail(comicId: String, detail: EhGalleryDetail, fallbackTitle: String?): ComicDetail {
+    fun toContentDetail(comicId: String, detail: EhGalleryDetail, fallbackTitle: String?): ContentDetail {
         val title = detail.title ?: fallbackTitle.orEmpty()
-        return ComicDetail(
-            comic = Comic(
+        return ContentDetail(
+            content = Content(
                 sourceId = "eh",
                 id = comicId,
+                kind = ContentKind.COMIC,
                 title = title,
+                creators = listOfNotNull(detail.uploader),
+                uploader = detail.uploader,
                 coverUrl = detail.coverUrl,
-                author = detail.uploader,
                 tags = detail.tags,
                 description = detail.description,
+                category = detail.category,
+                addDate = detail.posted,
+                rating = detail.rating,
+                pageCount = detail.pages,
+                unitCount = 1,
             ),
-            series = listOf(
-                Chapter(
+            creators = listOfNotNull(detail.uploader),
+            tags = detail.tags,
+            description = detail.description,
+            units = listOf(
+                ContentUnit(
                     id = comicId,
-                    name = title.ifEmpty { "全部" },
+                    title = title.ifEmpty { "全部" },
                     order = 0,
+                    mediaKind = MediaKind.IMAGE,
                 )
             ),
         )

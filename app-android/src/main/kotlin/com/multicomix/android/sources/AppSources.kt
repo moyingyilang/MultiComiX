@@ -7,7 +7,6 @@ import com.multicomix.eh.EhClient
 import com.multicomix.eh.EhHost
 import com.multicomix.eh.EhSource
 import com.multicomix.pica.PicaSource
-import com.multicomix.core.content.LegacyComicSourceAdapter
 import com.multicomix.uicore.bridge.ContentSourceBridge
 import com.multicomix.uicore.bridge.UiSourceSession
 import com.multicomix.uicore.preset.UiImageQuality
@@ -35,7 +34,7 @@ object AppSources {
             PicaSource(),
             EhSource(EhClient(), EhHost.E_HENTAI),
         )
-        // 旧 LegacyComicSource 是 JMNeXt 留下的漫画单源接口；统一包成通用 ContentSource 再交给中间层。
-        return sources.map { ContentSourceBridge(LegacyComicSourceAdapter(it), presets) }
+        // 三源已直接实现通用漫画标准接口 ComicSource，不再经过 legacy 适配器。
+        return sources.map { ContentSourceBridge(it, presets) }
     }
 }

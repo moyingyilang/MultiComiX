@@ -1,15 +1,18 @@
 package com.multicomix.pica
 
-import com.multicomix.core.model.Chapter
-import com.multicomix.core.model.Comic
-import com.multicomix.core.model.ComicDetail
-import com.multicomix.core.model.ImageQuality
-import com.multicomix.core.model.ImageRequest
-import com.multicomix.core.model.PageRef
+import com.multicomix.core.comic.ComicSource
+import com.multicomix.core.content.Content
+import com.multicomix.core.content.ContentDetail
+import com.multicomix.core.content.ContentKind
+import com.multicomix.core.content.ContentSection
+import com.multicomix.core.content.ContentUnit
+import com.multicomix.core.content.MediaKind
+import com.multicomix.core.content.MediaOption
+import com.multicomix.core.content.MediaOptions
+import com.multicomix.core.content.MediaRef
+import com.multicomix.core.content.MediaRequest
 import com.multicomix.core.model.Paged
-import com.multicomix.core.model.Section
 import com.multicomix.core.source.Capability
-import com.multicomix.core.source.LegacyComicSource
 import com.multicomix.core.source.CredentialField
 import com.multicomix.core.source.Session
 import com.multicomix.core.source.SourceCredential
@@ -17,15 +20,12 @@ import com.multicomix.core.source.SourceError
 import kotlinx.serialization.json.JsonElement
 
 /**
- * 把 [PicaClient] 适配成遗留的 [LegacyComicSource]，再经核心层适配器接入通用接口。
+ * PicACG 漫画源，实现通用漫画标准接口 [ComicSource]。
  *
- * **未验证**：从未对真实服务发过请求；端点为静态阅读所得（见 [PicaApi]）。
- *
- * 刻意不实现的两项，是因为**没有确认的端点**，不凭空造：
- * - `home()`：参照实现里没有"首页/推荐"端点，标为未实现；
- * - `history()`：同上。
+ * **未验证**：端点为静态阅读所得（见 [PicaApi]）。
+ * 首页/历史端点未确认，因此返回明确 Unsupported，不凭空造。
  */
-class PicaSource(val client: PicaClient = PicaClient()) : LegacyComicSource {
+class PicaSource(val client: PicaClient = PicaClient()) : ComicSource {
 
     override val id: String = "pica"
     override val displayName: String = "PicACG"
@@ -49,41 +49,52 @@ class PicaSource(val client: PicaClient = PicaClient()) : LegacyComicSource {
         client.signOut()
     }
 
-    override suspend fun home(): Result<List<Section>> =
+    override suspend fun home(): Result<List<ContentSection>> =
         Result.failure(SourceError.Unsupported("PicACG 的首页/推荐端点未确认，见 PicaSource 注释"))
 
-    override suspend fun search(query: String, page: Int): Result<Paged<Comic>> = src {
+    override suspend fun search(query: String, page: Int): Result<Paged<Content>> = src {
         val root = client.search(query, page)
         val pageObj = PicaJson.pageOf(root, "comics")
             ?: throw SourceError.Parse("搜索响应缺少 data.comics")
         toPaged(pageObj, page)
     }
 
-    override suspend fun detail(comicId: String): Result<ComicDetail> = src {
-        val comic = PicaJson.detail(client.comic(comicId)).toComic()
-        // 详情必须带上章节：统一模型里 ComicDetail 就是"作品 + 章节"，
-        // 之前这里返回 emptyList()，导致任何从 detail().chapters 取章节的调用方都拿不到东西。
-        ComicDetail(comic = comic, series = chapters(comicId).getOrThrow())
+    override suspend fun detail(contentId: String): Result<ContentDetail> = src {
+        val content = PicaJson.detail(client.comic(contentId)).toContent()
+        ContentDetail(
+            content = content,
+            creators = content.creators,
+            tags = content.tags,
+            description = content.description,
+            units = units(contentId).getOrThrow(),
+        )
     }
 
     /**
      * 章节列表。PicACG 的图片列表端点吃的是**章节序号 order**（不是章节 id），
-     * 而接口只给出 chapterId，所以这里把两者编码进 Chapter.id：`"<comicId>|<order>"`，
-     * 由 [pages] 解回。这样接口形状不必为某个源破例。
+     * 而接口只给出 unitId，所以把两者编码进 ContentUnit.id：`"<comicId>|<order>"`，
+     * 由 [media] 解回。
      */
-    override suspend fun chapters(comicId: String): Result<List<Chapter>> = src {
-        val root = client.episodes(comicId)
+    override suspend fun units(contentId: String): Result<List<ContentUnit>> = src {
+        val root = client.episodes(contentId)
         val pageObj = PicaJson.pageOf(root, "eps")
             ?: throw SourceError.Parse("章节响应缺少 data.eps")
         val page = PicaJson.json.decodeFromJsonElement(
             kotlinx.serialization.builtins.ListSerializer(PicaEpisode.serializer()),
             pageObj["docs"] ?: kotlinx.serialization.json.JsonArray(emptyList()),
         )
-        page.map { Chapter(id = "$comicId|${it.order}", name = it.title, order = it.order) }
+        page.map {
+            ContentUnit(
+                id = "$contentId|${it.order}",
+                title = it.title,
+                order = it.order,
+                mediaKind = MediaKind.IMAGE,
+            )
+        }
     }
 
-    override suspend fun pages(chapterId: String): Result<List<PageRef>> = src {
-        val (comicId, order) = parseChapterId(chapterId)
+    override suspend fun media(unitId: String): Result<List<MediaRef>> = src {
+        val (comicId, order) = parseChapterId(unitId)
         val root = client.pages(comicId, order)
         val pageObj = PicaJson.pageOf(root, "pages")
             ?: throw SourceError.Parse("图片列表响应缺少 data.pages")
@@ -92,9 +103,10 @@ class PicaSource(val client: PicaClient = PicaClient()) : LegacyComicSource {
             pageObj["docs"] ?: kotlinx.serialization.json.JsonArray(emptyList()),
         )
         docs.mapIndexed { i, doc ->
-            PageRef(
-                chapterId = chapterId,
+            MediaRef(
+                unitId = unitId,
                 index = i,
+                kind = MediaKind.IMAGE,
                 extra = buildMap {
                     doc.media?.url()?.let { put("url", it) }
                 },
@@ -102,13 +114,15 @@ class PicaSource(val client: PicaClient = PicaClient()) : LegacyComicSource {
         }
     }
 
-    override suspend fun imageRequest(page: PageRef, quality: ImageQuality): Result<ImageRequest> = src {
-        val url = page.extra["url"] ?: throw SourceError.Parse("PageRef 缺少 url")
-        // 档位在 PicACG 是 `image-quality` 请求头，属于请求层而不是 URL 层：
-        // 所以这里把它落到客户端上，后续请求（含真正的图片下载）都会带上。
-        val picaQuality = toPicaQuality(quality)
+    override suspend fun mediaOptions(ref: MediaRef): Result<List<MediaOption>> =
+        Result.success(MediaOptions.image)
+
+    override suspend fun mediaRequest(ref: MediaRef, optionId: String?): Result<MediaRequest> = src {
+        val url = ref.extra["url"] ?: throw SourceError.Parse("MediaRef 缺少 url")
+        // 档位在 PicACG 是 `image-quality` 请求头，属于请求层而不是 URL 层。
+        val picaQuality = toPicaQuality(optionId)
         client.imageQuality = picaQuality
-        ImageRequest(
+        MediaRequest.Image(
             url = url,
             headers = mapOf(
                 "User-Agent" to PicaHeaders.USER_AGENT,
@@ -118,35 +132,36 @@ class PicaSource(val client: PicaClient = PicaClient()) : LegacyComicSource {
     }
 
     /**
-     * core 的四档到 PicACG 三档的映射。
+     * 通用媒体档位到 PicACG 三档的映射。
      *
-     * PicACG 只有 `original` / `normal` / `low`。core 的 MEDIUM 与 HIGH 都落在 `normal`：
+     * PicACG 只有 `original` / `normal` / `low`。MEDIUM 与 HIGH 都落在 `normal`：
      * 硬把 HIGH 映射成 original 会改变语义（原图通常大得多，用户未必想要）。
      */
-    internal fun toPicaQuality(quality: ImageQuality): PicaImageQuality = when (quality) {
-        ImageQuality.LOW -> PicaImageQuality.LOW
-        ImageQuality.MEDIUM, ImageQuality.HIGH -> PicaImageQuality.NORMAL
-        ImageQuality.ORIGINAL -> PicaImageQuality.ORIGINAL
+    internal fun toPicaQuality(optionId: String?): PicaImageQuality = when (optionId) {
+        null, MediaOptions.MEDIUM, MediaOptions.HIGH -> PicaImageQuality.NORMAL
+        MediaOptions.LOW -> PicaImageQuality.LOW
+        MediaOptions.ORIGINAL -> PicaImageQuality.ORIGINAL
+        else -> throw SourceError.Parse("未知媒体档位：$optionId")
     }
 
-    override suspend fun favorites(page: Int): Result<Paged<Comic>> = src {
+    override suspend fun favorites(page: Int): Result<Paged<Content>> = src {
         val root = client.favourites(page)
         val pageObj = PicaJson.pageOf(root, "comics")
             ?: throw SourceError.Parse("收藏响应缺少 data.comics")
         toPaged(pageObj, page)
     }
 
-    override suspend fun history(page: Int): Result<Paged<Comic>> =
+    override suspend fun history(page: Int): Result<Paged<Content>> =
         Result.failure(SourceError.Unsupported("PicACG 的历史端点未确认，见 PicaSource 注释"))
 
-    private fun toPaged(pageObj: kotlinx.serialization.json.JsonObject, page: Int): Paged<Comic> {
+    private fun toPaged(pageObj: kotlinx.serialization.json.JsonObject, page: Int): Paged<Content> {
         val docs = pageObj["docs"] ?: kotlinx.serialization.json.JsonArray(emptyList())
         val comics = PicaJson.json.decodeFromJsonElement(
             kotlinx.serialization.builtins.ListSerializer(PicaComic.serializer()),
             docs,
         )
         val pages = (pageObj["pages"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: 0
-        return Paged(items = comics.map { it.toComic() }, page = page, hasMore = page < pages)
+        return Paged(items = comics.map { it.toContent() }, page = page, hasMore = page < pages)
     }
 
     private fun parseChapterId(chapterId: String): Pair<String, Int> {
@@ -162,14 +177,14 @@ class PicaSource(val client: PicaClient = PicaClient()) : LegacyComicSource {
         Result.failure(if (e is SourceError) e else SourceError.Unknown(e.message ?: e::class.simpleName ?: "未知错误"))
     }
 
-    private fun PicaComic.toComic(): Comic = Comic(
+    private fun PicaComic.toContent(): Content = Content(
         sourceId = "pica",
         id = id,
+        kind = ContentKind.COMIC,
         title = title,
+        creators = listOfNotNull(author?.takeIf { it.isNotBlank() }),
         coverUrl = thumb?.url(),
-        author = author,
-        tags = tags,
         description = description,
+        tags = tags,
     )
-
 }

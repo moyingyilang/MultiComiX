@@ -1,5 +1,8 @@
 package com.multicomix.eh
 
+import com.multicomix.core.content.Content
+import com.multicomix.core.content.ContentKind
+
 /**
  * 列表页里的一条作品（**EH 自己的中间模型**，不直接暴露给 core 的统一模型）。
  *
@@ -27,13 +30,20 @@ data class EhGalleryItem(
  * id 编码约定：EH 后续请求同时需要 `gid` 与 `token`，而接口只给一个字符串，
  * 因此编码为 `"<gid>|<token>"`。
  */
-internal fun EhGalleryItem.toComic(): com.multicomix.core.model.Comic =
-    com.multicomix.core.model.Comic(
+internal fun EhGalleryItem.toContent(): Content =
+    Content(
         sourceId = "eh",
         id = "$gid|$token",
+        kind = ContentKind.COMIC,
         title = title,
+        creators = listOfNotNull(uploader),
+        uploader = uploader,
         coverUrl = thumbUrl,
-        author = uploader,
         tags = tags,
         description = null,
+        category = category,
+        addDate = posted,
+        rating = rating,
+        pageCount = pages,
+        unitCount = 1,
     )

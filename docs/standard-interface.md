@@ -70,16 +70,18 @@ interface ContentSource {
 约定：
 
 1. `mediaRequest` 必须把 URL、请求头、MIME、像素变换都放进返回对象；上层不再补源私有信息。
-2. 图片源默认给出 `MediaOptions.image`；漫画源通过 `LegacyComicSourceAdapter` 直接继承这份默认。
+2. 图片源默认给出 `MediaOptions.image`；漫画源的 `mediaOptions` 直接返回这份默认。
 3. 未知档位必须明确失败，不能静默回退默认档位。
 4. 失败沿用 `SourceError` 语义；界面层只展示文字，不依赖具体子类。
 
 ## 四、JMNeXt 遗产的隔离
 
-JMNeXt 时代留下的漫画单源接口 `ComicSource` 及其 `Comic/ComicDetail/Chapter/PageRef/ImageQuality` 形状
-保留在 `core` 中作为 **legacy**，由 `LegacyComicSourceAdapter` 整体适配到 `ContentSource`：
+JMNeXt 时代留下的漫画单源接口（现已改名 `LegacyComicSource`）及其
+`Comic/ComicDetail/Chapter/PageRef/ImageQuality` 形状保留在 `core` 中作为 **legacy**；
+`LegacyComicSourceAdapter` 仍保留给尚未迁移的外部旧源。现在：
 
-- 入口组合根 `AppSources` 构造 JM/Pica/EH 三个旧源，再包成 `ContentSource`；
+- `JmSource` / `PicaSource` / `EhSource` 已直接实现通用漫画接口 `ComicSource`（继承 `ContentSource`）；
+- 入口组合根 `AppSources` 直接构造三源并交给 `ContentSourceBridge`，不再经过 legacy 适配器；
 - 中间层 `ui-core` 只依赖 `ContentSource`；
 - 通用存储/密钥接口已从 `source-jm` 移到 `core.platform`，不再从具体源反向依赖；
 - 反切片等像素算法通过 `ImageTransform`（图片请求内）交给底层，界面不读 `PageRef.extra`。
@@ -87,7 +89,7 @@ JMNeXt 时代留下的漫画单源接口 `ComicSource` 及其 `Comic/ComicDetail
 ## 五、下一步
 
 - 漫画域的标准接口与可选扩展见 [`comic-interface.md`](comic-interface.md)；
-- 让现有 JM/Pica/EH 逐步直接实现 `ContentSource`，或保持适配器稳定不变；
+- JM/Pica/EH 已直接实现基础 `ContentSource`；可选扩展接口仍需逐源落地；
 - 音频/视频/小说源按同一契约接入（小说等确定参考实现再补解析）；
 - 中间层继续泛化 `UiComic/UiChapter` 这类展示命名，并按媒体类型定义呈现预设；
 - 底层播放器按 `Image/Audio/Video/Text` 分派实现。

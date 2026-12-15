@@ -57,7 +57,7 @@ EH 的 `titleJpn/uploader/rating/pages/simpleLanguage/...`、JM 的
 
 ## 三、与 legacy 的关系
 
-JM/Pica/EH 当前仍实现 JMNeXt 时代的 `LegacyComicSource`，由
-`LegacyComicSourceAdapter` 适配到 `ContentSource`（并标记为 `ComicSource`）。
-它们暂时只覆盖基础能力；随后可以直接实现 `ComicSource` 与上面的可选扩展，
-无需再沿着旧的 `ComicSource` 形状新增方法。
+JM/Pica/EH 已把基础能力直接实现到通用 `ComicSource`/`ContentSource`：
+`JmSource`、`PicaSource`、`EhSource` 不再经过 legacy 适配器；
+旧的 `LegacyComicSource` 模型与 `LegacyComicSourceAdapter` 只保留给尚未迁移的外部旧源。
+上面列出的可选扩展接口仍需逐源落地（当前三源只覆盖基础能力）。

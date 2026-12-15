@@ -1,7 +1,7 @@
 package com.multicomix.pica
 
-import com.multicomix.core.model.ImageQuality
-import com.multicomix.core.model.PageRef
+import com.multicomix.core.content.MediaOptions
+import com.multicomix.core.content.MediaRef
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,30 +17,30 @@ class PicaQualityMappingTest {
 
     @Test
     fun `四档到三档的映射规则`() {
-        assertEquals(PicaImageQuality.LOW, source.toPicaQuality(ImageQuality.LOW))
-        assertEquals(PicaImageQuality.NORMAL, source.toPicaQuality(ImageQuality.MEDIUM))
-        assertEquals(PicaImageQuality.NORMAL, source.toPicaQuality(ImageQuality.HIGH))
-        assertEquals(PicaImageQuality.ORIGINAL, source.toPicaQuality(ImageQuality.ORIGINAL))
+        assertEquals(PicaImageQuality.LOW, source.toPicaQuality(MediaOptions.LOW))
+        assertEquals(PicaImageQuality.NORMAL, source.toPicaQuality(MediaOptions.MEDIUM))
+        assertEquals(PicaImageQuality.NORMAL, source.toPicaQuality(MediaOptions.HIGH))
+        assertEquals(PicaImageQuality.ORIGINAL, source.toPicaQuality(MediaOptions.ORIGINAL))
     }
 
     @Test
     fun `HIGH 不会被悄悄升级成原图`() {
         // 原图通常大得多，用户选 HIGH 不代表要原图；这条断言防止将来"顺手优化"改坏语义
-        assertEquals(PicaImageQuality.NORMAL, source.toPicaQuality(ImageQuality.HIGH))
+        assertEquals(PicaImageQuality.NORMAL, source.toPicaQuality(MediaOptions.HIGH))
     }
 
     @Test
     fun `取图时档位真的落到客户端（不是死代码）`() {
         val client = PicaClient()
         val s = PicaSource(client)
-        val page = PageRef(chapterId = "c|1", index = 0, extra = mapOf("url" to "https://img.example/1.jpg"))
+        val page = MediaRef(unitId = "c|1", index = 0, kind = com.multicomix.core.content.MediaKind.IMAGE, extra = mapOf("url" to "https://img.example/1.jpg"))
 
         assertEquals(PicaImageQuality.NORMAL, client.imageQuality, "初始应为默认档")
 
-        runBlocking { s.imageRequest(page, ImageQuality.LOW) }
+        runBlocking { s.mediaRequest(page, MediaOptions.LOW) }
         assertEquals(PicaImageQuality.LOW, client.imageQuality, "LOW 应生效")
 
-        runBlocking { s.imageRequest(page, ImageQuality.ORIGINAL) }
+        runBlocking { s.mediaRequest(page, MediaOptions.ORIGINAL) }
         assertEquals(PicaImageQuality.ORIGINAL, client.imageQuality, "ORIGINAL 应生效")
     }
 }
