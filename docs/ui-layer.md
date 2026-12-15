@@ -34,6 +34,7 @@ JMNeXt 的五个旧风格（WindowGlass/Translucent/FlatBlur/Miuix/Material）�
   不 import Compose/Android，不写死具体主题外观；
 - **输入层（数据源标准化接口）**：`ContentSource` 与可选扩展接口，只负责内容与媒体，不含界面语言。
 
-当前 `app-android/ui/theme` 里的 `ThemeStyle` 是 JMNeXt 遗留下来的五套实现参数；
-在补最底层实现时，三加一四份主题预设从中间层的 `UiTheme` 参数接入，
-实现可以支持更多自定义主题参数，中间层不限制主题开发的发挥。
+`app-android/ui/theme` 的 `JmTheme(theme = UiTheme)` 已按第二层参数分派：
+`glass → WindowGlass`、`material → Material`、`miuix → Miuix`、`endfield → Endfield`。
+JMNeXt 遗留的 Translucent / FlatBlur 仅作为底层内部的实现参数保留，不在第二层的预设里；
+主题开发者仍可通过 `UiTheme.params` 指定/扩展实现。

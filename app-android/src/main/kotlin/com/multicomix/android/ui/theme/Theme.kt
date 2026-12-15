@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.multicomix.android.ui.LocalUiOptions
 import com.multicomix.android.ui.UiOptions
+import com.multicomix.uicore.preset.UiTheme
 import androidx.core.view.WindowCompat
 
 /**
@@ -227,19 +228,18 @@ private fun JmPalette.withDynamicAccent(dynamic: ColorScheme, dark: Boolean): Jm
 fun JmTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
-    style: ThemeStyle = ThemeStyle.Default,
+    theme: UiTheme = UiTheme.Default,
     options: UiOptions = UiOptions(),
     content: @Composable () -> Unit,
 ) {
+    // 第二层传入的是主题参数；最底层解释它该用哪套实现。
+    val style = theme.toThemeStyle()
+
     // ---- lite 变体的退化（1.8.0）----
     //
-    // 用户的要求：lite **只保留 Miuix / Material 两种纯色风格**，并**去掉所有壁纸与模糊**；
-    // 另外全关可选项（悬浮底栏、莫奈上色、通透模式、预测性返回、动效性格）。
-    //
-    // 在这里一次性退化，而不是在几十个调用点写 if：下游的 spec / colorScheme / typography /
-    // LocalUiOptions 全部由这两个入参推导，改这一层全应用跟着变 ——
-    // 散落的 if 迟早漏一个，而漏掉的那处会表现为"lite 上还是卡"。
-    val effectiveStyle = if (LiteFeatures.ENABLED) ThemeStyle.Miuix else style
+    // lite 现在只关闭可选特效（壁纸/模糊/动效等），风格由第二层主题参数决定，
+    // 不再把风格强制成 Miuix —— 三加一主题要能在 lite 上选择。
+    val effectiveStyle = style
     val effectiveOptions = if (LiteFeatures.ENABLED) UiOptions() else options
 
     val context = LocalContext.current
@@ -304,6 +304,20 @@ fun JmTheme(
             content = content,
         )
     }
+}
+
+/**
+ * 第二层主题参数 → 本实现的风格。
+ *
+ * params["style"] 可覆盖基础实现；主题开发者可在参数里指定内置实现或扩展字段。
+ * 未知 id 回退玻璃实现，不让启动失败。
+ */
+private fun UiTheme.toThemeStyle(): ThemeStyle = when (params["style"] ?: id) {
+    UiTheme.Glass.id -> ThemeStyle.WindowGlass
+    UiTheme.Material.id -> ThemeStyle.Material
+    UiTheme.Miuix.id -> ThemeStyle.Miuix
+    UiTheme.Endfield.id -> ThemeStyle.Endfield
+    else -> ThemeStyle.WindowGlass
 }
 
 /** 便捷读取当前配色与风格，等价于 `LocalJmPalette.current` / `LocalJmSpec.current`。 */

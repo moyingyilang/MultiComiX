@@ -48,6 +48,10 @@ enum class ThemeStyle(val label: String, val tagline: String) {
         label = "Material",
         tagline = "Material You 3：按 M3 颜色角色分层，开动态取色就跟系统壁纸走",
     ),
+    Endfield(
+        label = "Endfield UI",
+        tagline = "工业科幻：硬朗小圆角、警示橙强调色与仪表式层级",
+    ),
     ;
 
     companion object {
@@ -367,6 +371,32 @@ object Styles {
         backdropGlow = 0f,
     )
 
+    /** Endfield UI：工业科幻面板，硬朗小圆角、实心分层、警示橙作强调。 */
+    val endfield = JmSpec(
+        style = ThemeStyle.Endfield,
+        radius = RadiusScale(xs = 2.dp, sm = 4.dp, md = 6.dp, lg = 8.dp, xl = 12.dp),
+        surface = SurfaceSpec(
+            craft = SurfaceCraft.Tonal,
+            fillAlphaScale = 1f,
+            accentTint = 0f,
+            hairline = 1.dp,
+            innerHighlight = false,
+            backdropSaturate = 1f,
+            noise = 0f,
+            shadows = listOf(0.dp, 1.dp, 4.dp),
+            pressScale = 0.98f,
+        ),
+        type = TypeScale(
+            display = 28.sp, title = 21.sp, subtitle = 15.sp,
+            body = 14.sp, label = 12.sp, caption = 11.sp,
+            titleWeight = FontWeight.Bold, subtitleWeight = FontWeight.SemiBold,
+            bodyWeight = FontWeight.Normal, lineHeightFactor = 1.42f,
+        ),
+        motion = MotionSpec(100, 180, 280, springy = false),
+        wallpaperScrim = 0.58f,
+        backdropGlow = 0f,
+    )
+
     /**
      * 平面化 + 高斯模糊。
      *
@@ -403,18 +433,12 @@ object Styles {
     )
 
     fun of(style: ThemeStyle): JmSpec =
-        // lite **只保留两种纯色风格**（用户要求）。这里的判断是编译期常量，
-        // 所以另外三种玻璃风格的规格定义会被 R8 **整段删掉** ——
-        // 不只是"运行时不用"，而是**代码根本不存在**。这是"最强硬手段"的实际含义。
-        if (LiteFeatures.ENABLED) {
-            miuix
-        } else {
-            when (style) {
-                ThemeStyle.WindowGlass -> windowGlass
-                ThemeStyle.Translucent -> translucent
-                ThemeStyle.FlatBlur -> flatBlur
-                ThemeStyle.Miuix -> miuix
-                ThemeStyle.Material -> material
-            }
+        when (style) {
+            ThemeStyle.WindowGlass -> windowGlass
+            ThemeStyle.Translucent -> translucent
+            ThemeStyle.FlatBlur -> flatBlur
+            ThemeStyle.Miuix -> miuix
+            ThemeStyle.Material -> material
+            ThemeStyle.Endfield -> endfield
         }
 }

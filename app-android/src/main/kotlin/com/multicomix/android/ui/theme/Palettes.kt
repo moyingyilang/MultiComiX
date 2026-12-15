@@ -158,6 +158,65 @@ val MiuixDark = DarkPalette.copy(
     backdrop = listOf(Color(0xFF000000), Color(0xFF000000), Color(0xFF000000)),
 )
 
+/** Endfield UI：工业科幻；浅色是冷灰面板 + 警示橙，深色是深蓝黑 + 琥珀橙。 */
+val EndfieldLight = LightPalette.copy(
+    accent = Color(0xFFFF6A00),
+    accentHover = Color(0xFFFF822E),
+    accentActive = Color(0xFFE65A00),
+    accentFg = Color.White,
+    accentSoft = Color(0x1FFF6A00),
+    accentGlow = Color(0x66FF6A00),
+
+    surfaceMica = Color(0xFFE7EAEE),
+    surface1 = Color(0xFFFFFFFF),
+    surface2 = Color(0xFFF4F6F8),
+    surface3 = Color(0xFFFFFFFF),
+    surfaceSunken = Color(0x140B1018),
+    surfaceHover = Color(0x0D0B1018),
+    surfaceActive = Color(0x1A0B1018),
+
+    stroke = Color(0x330B1018),
+    strokeStrong = Color(0x660B1018),
+    strokeInner = Color(0xCCFFFFFF),
+
+    text = Color(0xFF0A0E14),
+    textSecondary = Color(0xFF4B5664),
+    textTertiary = Color(0xFF7B8795),
+
+    tintWarm = Color(0x00FF6A00),
+    tintCool = Color(0x0000A6FF),
+    backdrop = listOf(Color(0xFFE7EAEE), Color(0xFFE7EAEE), Color(0xFFE7EAEE)),
+)
+
+val EndfieldDark = DarkPalette.copy(
+    accent = Color(0xFFFFB000),
+    accentHover = Color(0xFFFFC233),
+    accentActive = Color(0xFFE69A00),
+    accentFg = Color(0xFF1A1300),
+    accentSoft = Color(0x29FFB000),
+    accentGlow = Color(0x66FFB000),
+
+    surfaceMica = Color(0xFF080B10),
+    surface1 = Color(0xFF11161E),
+    surface2 = Color(0xFF19202B),
+    surface3 = Color(0xFF222B39),
+    surfaceSunken = Color(0x66000000),
+    surfaceHover = Color(0x14FFFFFF),
+    surfaceActive = Color(0x24FFFFFF),
+
+    stroke = Color(0x33FFFFFF),
+    strokeStrong = Color(0x66FFFFFF),
+    strokeInner = Color(0x1FFFFFFF),
+
+    text = Color(0xFFE9EEF6),
+    textSecondary = Color(0xFFA8B4C4),
+    textTertiary = Color(0xFF6F7C8C),
+
+    tintWarm = Color(0x00FFB000),
+    tintCool = Color(0x0000B4FF),
+    backdrop = listOf(Color(0xFF080B10), Color(0xFF080B10), Color(0xFF080B10)),
+)
+
 /**
  * 把 M3 的 [ColorScheme] 映射成 [JmPalette] —— Material 风格**完全**按规范的颜色角色走。
  *
@@ -229,4 +288,5 @@ fun paletteFor(style: ThemeStyle, dark: Boolean): JmPalette = when (style) {
     ThemeStyle.FlatBlur -> if (dark) FlatBlurDark else FlatBlurLight
     ThemeStyle.Miuix -> if (dark) MiuixDark else MiuixLight
     ThemeStyle.Material -> baselineM3Palette(dark)
+    ThemeStyle.Endfield -> if (dark) EndfieldDark else EndfieldLight
 }

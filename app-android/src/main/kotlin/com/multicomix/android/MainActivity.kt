@@ -54,7 +54,8 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { com.multicomix.android.ui.theme.JmTheme { App() } }
+        val presets = AppSources.presets()
+        setContent { com.multicomix.android.ui.theme.JmTheme(theme = presets.theme) { App() } }
     }
 }
 
