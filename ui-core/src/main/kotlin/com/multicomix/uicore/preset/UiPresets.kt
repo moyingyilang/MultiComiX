@@ -12,6 +12,8 @@ data class UiReaderPreset(
 
 /** UI 层预设：决定最终显示时的默认档位、预取窗口等。 */
 data class UiPresets(
+    /** 当前 UI 风格；三加一里的哪一套。 */
+    val style: UiStyle = UiStyle.Default,
     val reader: UiReaderPreset = UiReaderPreset(),
 )
 
