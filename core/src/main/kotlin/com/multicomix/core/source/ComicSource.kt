@@ -24,6 +24,9 @@ enum class Capability {
 
     /** 能否提供歌词（音频源的能力；漫画源默认没有）。 */
     LYRICS,
+
+    /** 能否读取评论；对应可选扩展 [com.multicomix.core.content.CommentSource]。 */
+    COMMENTS,
 }
 
 /** 登录凭据。具体字段由各源解释（账号 / cookie 等）。 */

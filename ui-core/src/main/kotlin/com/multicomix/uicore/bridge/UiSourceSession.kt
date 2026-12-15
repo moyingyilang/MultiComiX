@@ -177,6 +177,7 @@ private fun Capability.toUi(): UiCapability = when (this) {
     Capability.FAVORITE_WRITE -> UiCapability.FAVORITE_WRITE
     Capability.FOLLOW -> UiCapability.FOLLOW
     Capability.LYRICS -> UiCapability.LYRICS
+    Capability.COMMENTS -> UiCapability.COMMENTS
 }
 
 private fun CredentialField.toUi(): UiCredentialField =
@@ -187,11 +188,23 @@ private fun Content.toUi(): UiContent = UiContent(
     sourceId = sourceId,
     kind = kind.toUi(),
     title = title.ifBlank { "(无标题)" },
+    originalTitle = originalTitle?.takeIf { it.isNotBlank() },
     creators = creators.mapNotNull { it.takeIf(String::isNotBlank) },
+    uploader = uploader?.takeIf { it.isNotBlank() },
     coverUrl = coverUrl?.takeIf { it.isNotBlank() },
     description = description?.takeIf { it.isNotBlank() },
     tags = tags,
+    language = language?.takeIf { it.isNotBlank() },
     durationText = durationText,
+    finished = finished,
+    pageCount = pageCount,
+    unitCount = unitCount,
+    rating = rating,
+    ratingCount = ratingCount,
+    viewCount = viewCount,
+    likeCount = likeCount,
+    commentCount = commentCount,
+    favoriteCount = favoriteCount,
     isFavorite = isFavorite,
     liked = liked,
 )
@@ -226,6 +239,10 @@ private fun ContentDetail.toUi(): UiDetail = UiDetail(
     isFavorite = isFavorite || content.isFavorite,
     liked = liked || content.liked,
     likeCount = likeCount,
+    commentCount = commentCount,
+    favoriteCount = favoriteCount,
+    rating = rating,
+    ratingCount = ratingCount,
 )
 
 private fun ContentUnit.toUi(): UiUnit = UiUnit(

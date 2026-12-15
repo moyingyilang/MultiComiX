@@ -8,7 +8,7 @@
 
 | 域 | 参考 | 用来对什么 |
 | --- | --- | --- |
-| 漫画 | JM / Pica / EH 三家并集 | 作品、章节、页序列、取图请求、收藏/登录 |
+| 漫画 | JM / Pica / EH 三家并集（EH: [Ehviewer_CN_SXJ](https://github.com/xiaojieonly/Ehviewer_CN_SXJ)、Pica: [haka_comic](https://github.com/raoxwup/haka_comic) 与 [picacg-reversing](https://github.com/moyingyilang/picacg-reversing)） | 作品、章节、页序列、取图请求、收藏/登录 |
 | 音频 | [lx-music-mobile](https://github.com/lyswhut/lx-music-mobile) | 曲目元数据、音质档位、按档位取 URL、歌词、源声明的 actions |
 | 视频 | [Han1meViewer](https://github.com/misaka10032w/Han1meViewer) | 作品元数据、版本 × 清晰度、直链 MIME、防盗链请求头、系列/关联 |
 | 小说 | 暂缓（以后考虑菠萝包） | 只保留 `TEXT` 媒体类型，不提前猜格式 |
@@ -22,6 +22,9 @@
 - `MediaOption(id, label, group)`：图像低/中/高/原图；音频 128k/320k/FLAC；
   视频用 `group` 表示版本（通常版/其他版），组内是清晰度。
 - `Content`：列表项；`id/sourceId/kind/title/creators/coverUrl/tags/description/...`
+  并集字段还包括：`originalTitle`、`uploader`、`language`、`finished`、`pageCount/unitCount`、
+  `rating/ratingCount/viewCount/likeCount/commentCount/favoriteCount`、`allowDownload/allowComment`
+  （Pica 的 `finished/categories/pagesCount/epsCount/...` 与 EH 的 `titleJpn/uploader/rating/pages/...`）。
 - `ContentDetail`：`content` + `creators/tags/description/units/related/...`
 - `ContentUnit`：可独立消费的单元（话/曲目/单集/版本），带 `mediaKind`。
 - `MediaRef(unitId, index, kind, extra)`：单元里的一条待取媒体。
@@ -31,6 +34,8 @@
   - `Video(url, headers, mime)`
   - `Text(text, format)`
 - `Lyrics(original, translated, romanized, wordByWord)`：歌词/字幕扩展位。
+- `Comment` 与可选接口 `CommentSource`：三家都有评论，但不是每个源都必须提供，
+  因此不塞进主接口；上层按 `source is CommentSource` 或能力位显隐。
 
 本机状态（播放进度、搜索历史、播放列表、下载记录）**不进入源接口**。
 

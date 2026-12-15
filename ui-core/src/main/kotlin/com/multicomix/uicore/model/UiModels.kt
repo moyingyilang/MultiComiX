@@ -11,6 +11,7 @@ enum class UiCapability(val label: String) {
     FAVORITE_WRITE("收藏写入"),
     FOLLOW("追更"),
     LYRICS("歌词"),
+    COMMENTS("评论"),
 }
 
 enum class UiContentKind { COMIC, NOVEL, MUSIC, VIDEO, OTHER }
@@ -36,12 +37,24 @@ data class UiContent(
     val sourceId: String,
     val kind: UiContentKind = UiContentKind.COMIC,
     val title: String,
+    val originalTitle: String? = null,
     /** 作者、歌手、画师等多值统一放这里。 */
     val creators: List<String> = emptyList(),
+    val uploader: String? = null,
     val coverUrl: String? = null,
     val description: String? = null,
     val tags: List<String> = emptyList(),
+    val language: String? = null,
     val durationText: String? = null,
+    val finished: Boolean? = null,
+    val pageCount: Int? = null,
+    val unitCount: Int? = null,
+    val rating: Float? = null,
+    val ratingCount: Int = 0,
+    val viewCount: Long? = null,
+    val likeCount: Int = 0,
+    val commentCount: Int = 0,
+    val favoriteCount: Int = 0,
     val isFavorite: Boolean = false,
     val liked: Boolean = false,
 )
@@ -67,6 +80,10 @@ data class UiDetail(
     val isFavorite: Boolean = false,
     val liked: Boolean = false,
     val likeCount: Int = 0,
+    val commentCount: Int = 0,
+    val favoriteCount: Int = 0,
+    val rating: Float? = null,
+    val ratingCount: Int = 0,
 )
 
 /** 播放器要应用的像素变换（例如反切片），由源封装后交给底层。 */

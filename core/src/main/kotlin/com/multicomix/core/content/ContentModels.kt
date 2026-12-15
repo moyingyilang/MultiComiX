@@ -44,17 +44,36 @@ data class Content(
     val id: String,
     val kind: ContentKind,
     val title: String,
+    /** 第二标题（原文标题/日文标题等；EH 的 titleJpn、Haka 无对应时留空）。 */
+    val originalTitle: String? = null,
     /** 作者、歌手、画师、UP 主等；列表展示用 join 即可。 */
     val creators: List<String> = emptyList(),
+    /** 上传者/搬运者；与创作者分开（EH 的 uploader 不等于作者）。 */
+    val uploader: String? = null,
     val coverUrl: String? = null,
     val description: String? = null,
     val tags: List<String> = emptyList(),
     val category: String? = null,
     val categorySub: String? = null,
+    /** 语言标记（EH 的 simpleLanguage 等）。 */
+    val language: String? = null,
     val updateAt: String? = null,
     val addDate: String? = null,
     /** 曲目时长、视频时长等，已格式化的文本（如 03:55）。 */
     val durationText: String? = null,
+    /** 是否完结；来源没有该字段时为 null。 */
+    val finished: Boolean? = null,
+    /** 页数/话数/曲目数等计数；不同来源口径不同，上层按 content.kind 解释。 */
+    val pageCount: Int? = null,
+    val unitCount: Int? = null,
+    val rating: Float? = null,
+    val ratingCount: Int = 0,
+    val viewCount: Long? = null,
+    val likeCount: Int = 0,
+    val commentCount: Int = 0,
+    val favoriteCount: Int = 0,
+    val allowDownload: Boolean? = null,
+    val allowComment: Boolean? = null,
     val isFavorite: Boolean = false,
     val liked: Boolean = false,
     val extra: Map<String, String> = emptyMap(),
@@ -69,6 +88,9 @@ data class ContentDetail(
     val addTime: String? = null,
     val commentCount: Int = 0,
     val likeCount: Int = 0,
+    val favoriteCount: Int = 0,
+    val rating: Float? = null,
+    val ratingCount: Int = 0,
     val liked: Boolean = false,
     val isFavorite: Boolean = false,
     val totalViews: String? = null,
@@ -88,6 +110,7 @@ data class ContentUnit(
     val order: Int = 0,
     val mediaKind: MediaKind,
     val durationText: String? = null,
+    val updateAt: String? = null,
     val extra: Map<String, String> = emptyMap(),
 )
 
@@ -141,6 +164,17 @@ data class Lyrics(
     val translated: String? = null,
     val romanized: String? = null,
     val wordByWord: String? = null,
+)
+
+/** 评论；JM / Pica / EH 都具备的互动信息（读取接口见 [CommentSource]）。 */
+data class Comment(
+    val id: String,
+    val author: String? = null,
+    val text: String,
+    val time: String? = null,
+    val likeCount: Int = 0,
+    val replies: List<Comment> = emptyList(),
+    val extra: Map<String, String> = emptyMap(),
 )
 
 data class ContentSection(val title: String, val items: List<Content>)
