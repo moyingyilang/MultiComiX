@@ -323,6 +323,39 @@ class JmRepository(
     )
 
     /**
+     * 注册确认：提交邮箱验证码，激活刚注册的账号。
+     *
+     * 官方是两步注册：`register` 只创建待激活账号并发验证码，真正开通要走
+     * `confirm` 带上 `{username, numcode}`。JMNeXt 之前只做了第一步，
+     * 于是账号永远停在待激活状态 —— 这正是 issue #17 第 1 条说的「无法注册」。
+     *
+     * @param code 用户收到的邮箱验证码（官方参数名是 `numcode`）。
+     */
+    suspend fun confirmRegister(username: String, code: String): ActionResult = remote.post(
+        JmPaths.REGISTER_CONFIRM,
+        ActionResult.serializer(),
+        mapOf(
+            "username" to username,
+            "numcode" to code,
+        ),
+    )
+
+    /**
+     * 重新发送注册验证码。
+     *
+     * 同一个 `confirm` 接口，但参数换成账号与密码（官方文案也写着
+     * 「请输入注册时的账号与密码，以重新发送验证码邮件」）。
+     */
+    suspend fun resendRegisterCode(username: String, password: String): ActionResult = remote.post(
+        JmPaths.REGISTER_CONFIRM,
+        ActionResult.serializer(),
+        mapOf(
+            "username" to username,
+            "password" to password,
+        ),
+    )
+
+    /**
      * 登出。
      *
      * 通知服务端撤销凭证是「尽力而为」：即使这次请求失败（断网等），
@@ -345,11 +378,36 @@ class JmRepository(
      * 告知实际动作（`add` / `remove` / `move` / `edit`）。因此客户端不需要先查状态再决定调什么，
      * 也就不会出现「本地以为已收藏、服务端其实没有」这类不一致。
      */
-    suspend fun toggleFavorite(aid: String): ActionResult = remote.post(
-        JmPaths.FAVORITE,
-        JsonElement.serializer(),
-        mapOf("aid" to aid),
-    ).toActionResult()
+    suspend fun toggleFavorite(
+        aid: String,
+        /** 期望发生的动作（`add` / `remove`）。传了就做一致性校验与回滚；不传则维持旧的纯切换语义。 */
+        expected: String? = null,
+        /** 与官方 `rollback_when_mismatch` 同名同义：状态不符时把服务端翻回去。 */
+        rollbackWhenMismatch: Boolean = true,
+    ): ActionResult {
+        val result = remote.post(
+            JmPaths.FAVORITE,
+            JsonElement.serializer(),
+            mapOf("aid" to aid),
+        ).toActionResult()
+        // **跟随官方 2.1.12**：Toggle 接口是"翻转"语义，服务端可能已经先翻过一次（并发点击、
+        // 另一台设备改过、或本地状态本身就旧了）。若它实际执行的动作与我们期望的不符，
+        // 说明服务端现在处于我们**不想要**的状态 —— 官方做法是再次请求把它翻回来（第二次调用
+        // 会执行相反动作），然后抛出可读错误，让界面把这个异常当作"没改成"处理。
+        if (expected != null && rollbackWhenMismatch && result.type != null && result.type != expected) {
+            runCatching {
+                remote.post(
+                    JmPaths.FAVORITE,
+                    JsonElement.serializer(),
+                    mapOf("aid" to aid),
+                )
+            }
+            throw IllegalStateException(
+                "收藏状态与预期不符：期望 " + expected + "，服务端实际 " + result.type + "，已尝试回滚",
+            )
+        }
+        return result
+    }
 
     /**
      * 收藏列表。
@@ -394,6 +452,16 @@ class JmRepository(
             aid?.takeIf { it.isNotBlank() }?.let { put("aid", it) }
         },
     )
+
+    /**
+     * 调试用：拿某个接口的**解密后原文**，不做 DTO 解析。
+     *
+     * 为什么需要：`history` / `favorite` 的响应字段目前只按保守 DTO 反序列化，
+     * 服务端到底给了哪些字段（时间、顺序、总量）无法从代码反推。tracer 变体会用它
+     * 把原始 JSON 落盘，供人工核对后再定合并规则。**正式版没有任何调用点。**
+     */
+    suspend fun rawResponse(path: String, params: Map<String, String> = emptyMap()): String =
+        remote.getRaw(path, params)
 
     /** 观看历史。 */
     suspend fun history(page: Int = 1): HistoryPayload = remote.get(
@@ -511,16 +579,19 @@ class JmRepository(
         ),
     ).toResult()
 
-    /** 某画师名下的作品（`creator_work_detail`）。 */
+    /** 某画师名下的作品（`creator_author_work`；返回 `related_works`，不是分页信封）。 */
     suspend fun creatorWorksByAuthor(
         id: String,
         lang: String = "",
         source: String = "",
-    ): CreatorPageResult<CreatorWork> = remote.get(
-        JmPaths.CREATOR_WORK_DETAIL,
-        CreatorEnvelope.serializer(CreatorPage.serializer(CreatorWork.serializer())),
-        mapOf("id" to id, "lang" to lang, "source" to source),
-    ).toResult()
+    ): CreatorPageResult<CreatorWork> {
+        val info = remote.get(
+            JmPaths.CREATOR_WORK_DETAIL,
+            CreatorWorkInfo.serializer(),
+            mapOf("id" to id, "lang" to lang, "source" to source),
+        )
+        return CreatorPageResult(info.relatedWorks, info.relatedWorks.size)
+    }
 
     /** 作品信息：作者、日期与一组相关作品。 */
     suspend fun creatorWorkInfo(id: String): CreatorWorkInfo = remote.get(
@@ -754,11 +825,34 @@ class JmRepository(
     )
 
     /** 漫画详情。 */
-    suspend fun album(id: String): AlbumDetail = remote.get(
-        JmPaths.ALBUM,
-        AlbumDetail.serializer(),
-        mapOf("id" to id),
-    )
+    /**
+     * 取本子详情。
+     *
+     * **跟随官方 2.1.12**：传入的 `id` 可能是**章节 ID**（例如从历史、章节链接或搜索结果点进来）。
+     * 服务端会照原样返回那一话本身 —— 它的 `series_id` 指向父本子、且 `series` 为空，
+     * 于是详情页会显示成"一话"：没有章节目录，收藏与阅读进度也会记到错的 id 上。
+     * 官方客户端本版的做法是自动重定向到父本子，这里保持一致。
+     *
+     * 守卫三条，缺一不可：
+     * - `seriesId` 非空且不为 "0"（单本子/单话的 series_id 常为 0）；
+     * - `seriesId` 不等于入参（避免自指死循环）；
+     * - `series` 为空（有章节目录说明拿到的已经是本子，不该再跳）。
+     */
+    suspend fun album(id: String): AlbumDetail {
+        val detail = remote.get(
+            JmPaths.ALBUM,
+            AlbumDetail.serializer(),
+            mapOf("id" to id),
+        )
+        val parent = detail.seriesId
+        val needsRedirect = parent != null && parent.isNotBlank() && parent != "0" && parent != id && detail.series.isEmpty()
+        if (!needsRedirect || parent == null) return detail
+        return remote.get(
+            JmPaths.ALBUM,
+            AlbumDetail.serializer(),
+            mapOf("id" to parent),
+        )
+    }
 
     /**
      * 阅读内容（图片列表）。
@@ -784,7 +878,11 @@ class JmRepository(
     fun coverUrl(item: ListItem): String {
         val raw = item.image?.takeIf { it.isNotBlank() }
         if (raw != null) {
-            return if (raw.startsWith("http")) raw else session.imageUrl(raw)
+            // 图床主机要等 bootstrap 完才有；深链直接进详情、或进程被回收后恢复页面时，
+            // 这里可能还没初始化。之前会抛 IllegalStateException 直接把页面打崩
+            //（实测：冷启动直达详情 → 「图床主机尚未初始化」），宁可返回空串让封面空着。
+            return if (raw.startsWith("http")) raw
+            else runCatching { session.imageUrl(raw) }.getOrDefault("")
         }
         return coverUrl(item.id, item.updateAt)
     }
@@ -798,7 +896,8 @@ class JmRepository(
      */
     fun coverUrl(id: String, updateAt: String? = null): String {
         val path = JmPaths.COVER_TEMPLATE.format(id)
-        val base = session.imageUrl(path)
+        // 同上：图床主机未就绪时返回空串，不要把「没初始化」变成一次崩溃
+        val base = runCatching { session.imageUrl(path) }.getOrNull() ?: return ""
         return if (updateAt.isNullOrBlank()) base else "$base?v=$updateAt"
     }
 

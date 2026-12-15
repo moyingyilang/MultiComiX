@@ -112,13 +112,31 @@ class JmRemote(
         return call(url, deserializer, retryable = false) { api.post(url, params) }
     }
 
+    /**
+     * 拉一次响应；遇到 5xx 时（仅幂等请求）自动再拉一次。
+     *
+     * 这个服务端的 500 更像"这一台抽风"而不是接口坏了：实测同一个请求隔几百毫秒重发
+     * 经常就成功。之前 500 直接抛给界面，用户看到「服务端返回 500」，只能自己再点一次。
+     */
+    private suspend fun fetchWith5xxRetry(
+        retryable: Boolean,
+        fetch: suspend () -> Response<Envelope>,
+    ): Response<Envelope> {
+        val first = runCatching { fetch() }.getOrElse { throw it.toJmException() }
+        if (retryable && first.code() in 500..599) {
+            kotlinx.coroutines.delay(400)
+            return runCatching { fetch() }.getOrElse { throw it.toJmException() }
+        }
+        return first
+    }
+
     private suspend fun <T> call(
         url: String,
         deserializer: DeserializationStrategy<T>,
         retryable: Boolean,
         fetch: suspend () -> Response<Envelope>,
     ): T = withContext(Dispatchers.IO) {
-        val first = runCatching { fetch() }.getOrElse { throw it.toJmException() }
+        val first = fetchWith5xxRetry(retryable, fetch)
         val envelope = first.envelopeOrThrow()
         // 业务码非 200、或服务端给了 errorMsg（实测 HTTP 200 + code 200 + errorMsg 也会出现，
         // 例如路径不合法），都先按错误处理 —— 否则会拿一个空数组去反序列化目标类型
@@ -126,22 +144,29 @@ class JmRemote(
             throw apiFailure(envelope)
         }
 
-        resolvePayload(envelope, first)?.let { return@withContext decode(it, deserializer) }
-
-        if (!retryable) {
+        val firstPayload = resolvePayload(envelope, first)
+        if (firstPayload != null) {
+            try {
+                return@withContext decode(firstPayload, deserializer)
+            } catch (e: JmException) {
+                // 解析失败也重试一次：实测偶发「响应解析失败」是服务端返回了半截/错形的 JSON，
+                // 同一请求再发一次多半就好了；写操作不重发（不可幂等）。
+                if (e.kind != JmException.Kind.Parse || !retryable) throw e
+            }
+        } else if (!retryable) {
             throw JmException("响应解密失败，且该请求不可重发（写操作）", JmException.Kind.Decrypt)
         }
 
         // 解不开：可能是时间戳过期（服务端按时间戳校验密钥）。换一个时间戳原样重试一次。
         session.refresh()
-        val second = runCatching { fetch() }.getOrElse { throw it.toJmException() }
+        val second = fetchWith5xxRetry(retryable, fetch)
         val retryEnvelope = second.envelopeOrThrow()
         if (retryEnvelope.code != 200 || (retryEnvelope.errorMsg?.isNotBlank() == true)) {
             throw apiFailure(retryEnvelope)
         }
         val payload = resolvePayload(retryEnvelope, second)
             ?: throw JmException("响应解密失败，可能是客户端版本过旧", JmException.Kind.Decrypt)
-        decode(payload, deserializer)
+        decode(payload, deserializer)   // 仍失败就如实抛出，不再无限重试
     }
 
     /**
@@ -199,6 +224,15 @@ class JmRemote(
      * 例如登录失败会原样显示「无效的用户名和/或密码!」而不是「没有访问权限」。
      */
     private fun httpFailure(status: Int, serverMessage: String?): JmException {
+        // 5xx 也可能是当前随机选中的 API 主机不健康（实测同一接口换主机即恢复）。
+        // 标记可疑，让下一次 bootstrap 重新发现主机；不在这里直接重试，避免写操作重复。
+        if (status >= 500) {
+            session.hostSuspect = true
+            return JmException(
+                "服务端暂时出错了（$status），已自动重试过一次，稍后再试或下拉刷新",
+                JmException.Kind.Api,
+            )
+        }
         if (status == 401) {
             val wasLoggedIn = authStore.isLoggedIn
             authStore.clear()
@@ -209,14 +243,16 @@ class JmRemote(
             }
             return JmException(message, JmException.Kind.Auth)
         }
-        return JmException(serverMessage ?: "服务端返回 $status", JmException.Kind.Api)
+        // 「服务端返回 500」对用户没意义，给个能理解的说法；具体状态码留在 cause 里
+        return JmException(serverMessage ?: "服务端暂时出错（$status）", JmException.Kind.Api)
     }
 
     private fun <T> decode(payload: String, deserializer: DeserializationStrategy<T>): T =
         try {
             json.decodeFromString(deserializer, payload)
         } catch (t: Throwable) {
-            throw JmException("响应解析失败：${t.message}", JmException.Kind.Parse, t)
+            // 同样别把英文堆栈甩给用户：解析失败对用户来说就是"数据有问题，稍后再试"
+            throw JmException("数据格式异常，可能是接口改版了", JmException.Kind.Parse, t)
         }
 
     /**
@@ -242,13 +278,61 @@ class JmRemote(
         }
         // 走到这里基本都是连接/超时/DNS：当前主机的可用性存疑
         session.hostSuspect = true
-        return JmException(
-            "网络请求失败：${message ?: this::class.java.simpleName}",
-            JmException.Kind.Network,
-            this,
-        )
+        return JmException(networkErrorText(this), JmException.Kind.Network, this)
+    }
+
+}
+
+/**
+ * 把网络层异常翻成**人话**。
+ *
+ * 之前直接把 Throwable.message 拼进界面，用户会看到
+ * `网络请求失败：Unable to resolve host "www.cdngwc.club": No address associated with hostname`
+ * 这种一大段英文——在中文界面里既突兀又占三四行，还暴露了内部域名。
+ * 原始异常仍保留在 JmException.cause 里，日志/排查不受影响。
+ */
+internal fun networkErrorText(t: Throwable): String {
+    val raw = t.message.orEmpty()
+    return when (t) {
+        is java.net.UnknownHostException -> "网络不可用：解析不到服务器地址"
+        is java.net.SocketTimeoutException -> "连接超时，请稍后重试"
+        is java.net.ConnectException -> "连不上服务器，请检查网络"
+        is javax.net.ssl.SSLException -> "安全连接失败，检查代理或网络环境"
+        else -> when {
+            raw.contains("timeout", ignoreCase = true) -> "连接超时，请稍后重试"
+            raw.contains("Unable to resolve host", ignoreCase = true) ||
+                raw.contains("No address associated", ignoreCase = true) ->
+                "网络不可用：解析不到服务器地址"
+            raw.contains("Failed to connect", ignoreCase = true) ||
+                raw.contains("Connection refused", ignoreCase = true) ->
+                "连不上服务器，请检查网络"
+            else -> "网络请求失败"
+        }
     }
 }
 
 /** 钉在 OkHttp 请求上的「本次请求使用的时间戳」，用于响应解密。 */
 internal data class RequestStamp(val time: Long)
+
+/**
+ * 界面上该显示的失败原因。
+ *
+ * [networkErrorText] 只处理网络层；这里再兜住两类常见情况：
+ *   - 协程超时：`Timed out waiting for 20000 ms`（withTimeout 的英文消息，用户看不懂）
+ *   - 其它异常：优先用已有的中文 message（JmException 都带中文），否则给通用兜底
+ */
+fun userFacingErrorText(t: Throwable?): String? {
+    if (t == null) return null
+    if (t is kotlinx.coroutines.TimeoutCancellationException ||
+        t.message?.contains("Timed out waiting", ignoreCase = true) == true
+    ) {
+        return "加载超时，请重试"
+    }
+    val m = t.message?.trim().orEmpty()
+    return when {
+        m.isEmpty() -> "加载失败，请重试"
+        // 英文报错一律不展示给用户
+        m.any { it.code > 127 } -> m
+        else -> if (t is java.io.IOException || t is java.net.SocketException) networkErrorText(t) else "加载失败，请重试"
+    }
+}

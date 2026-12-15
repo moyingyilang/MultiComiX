@@ -28,7 +28,9 @@ object UpdateCheck {
      * 例：`v1.8.0` → `[1, 8, 0]`；`1.8.0.lite` → `[1, 8, 0]`；`1.8.0.litedebug` → `[1, 8, 0]`。
      */
     fun parts(raw: String?): List<Int>? {
-        val cleaned = raw?.trim()?.removePrefix("v")?.removePrefix("V") ?: return null
+        // 2.3.3 起版本号可能带构建元数据（2.3.3.1+sha.abc1234）：按 SemVer，+ 之后不参与比较
+        val cleaned = raw?.trim()?.removePrefix("v")?.removePrefix("V")
+            ?.substringBefore('+') ?: return null
         if (cleaned.isEmpty()) return null
         val numbers = cleaned.split('.', '-', '+')
             .takeWhile { it.isNotEmpty() && it.all(Char::isDigit) }
@@ -54,6 +56,37 @@ object UpdateCheck {
         return false
     }
 
+    // ---------------- nightly 通道 ----------------
+    //
+    // nightly 跟正式版**不是一条版本线**：版本号是 `nightly-20261213-0830-<短哈希>`，
+    // 发布在固定的 rolling tag `nightly`（pre-release）。所以它不能去比 2.6.0，
+    // 只能比时间戳 —— 否则 nightly 用户会被提示"升级"到更旧的正式版。
+
+    /** nightly 的 rolling tag。 */
+    const val NIGHTLY_TAG = "nightly"
+
+    private val NIGHTLY_RE = Regex("""nightly-\d{8}-\d{4}-[0-9a-zA-Z]{4,}""")
+    private val NIGHTLY_STAMP_RE = Regex("""nightly-(\d{8}-\d{4})""")
+
+    /** 这个包是不是 nightly 通道（按包名判定，与构建时 -Pnightly 一致）。 */
+    fun isNightlyBuild(applicationId: String?): Boolean =
+        applicationId?.endsWith(".nightly") == true
+
+    /** 从任意文本（标题/正文/附件名）里挖出 nightly 版本号。 */
+    fun extractNightly(text: String?): String? =
+        NIGHTLY_RE.find(text.orEmpty())?.value
+
+    /** 取 nightly 的时间戳段（`20261213-0830`），用于比较新旧。 */
+    fun nightlyStamp(version: String?): String? =
+        NIGHTLY_STAMP_RE.find(version.orEmpty())?.groupValues?.getOrNull(1)
+
+    /** 远端 nightly 是否比本地新。任一侧解析不出来就返回 false（宁可漏报不误报）。 */
+    fun isNightlyNewer(remote: String?, local: String?): Boolean {
+        val r = nightlyStamp(remote) ?: return false
+        val l = nightlyStamp(local) ?: return false
+        return r > l   // 固定宽度 `yyyyMMdd-HHmm`，字典序即时间序
+    }
+
     /** 该把用户带到哪个页面：优先完整的 URL，其次按 tag 拼发布页。 */
     fun releaseUrl(tagOrUrl: String?, repo: String = REPO): String {
         val t = tagOrUrl?.trim().orEmpty()
@@ -67,18 +100,53 @@ object UpdateCheck {
      * 放在共享层而不是各端页面里：Android 与桌面都要做同一件事，
      * 各写一份的话，改 UA、改超时、改错误处理都得记住改两处。
      */
-    suspend fun fetchLatestTag(client: OkHttpClient): String? = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url(LATEST_RELEASE_API)
-            .header("Accept", "application/vnd.github+json")
-            .build()
-        runCatching {
-            client.newCall(request).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                val body = resp.body.string()
-                Json.parseToJsonElement(body).jsonObject["tag_name"]?.jsonPrimitive?.content
-            }
-        }.getOrNull()
+    /**
+     * 拉取最新 release 的 tag。
+     *
+     * 依次尝试官方 API 与几个公共镜像（`api.github.com` 在部分网络下不可达），
+     * 第一个成功的胜出；全部失败返回 null（调用方按“没取到”处理，不打扰用户）。
+     * 更新是低频操作，走镜像完全够用。
+     */
+    suspend fun fetchLatestTag(
+        client: OkHttpClient,
+        sourceId: String = UpdateSources.AUTO,
+    ): String? = withContext(Dispatchers.IO) {
+        lastTried = 0
+
+        // 先走发布页 302 跳转（GitHub API 对共享出口 IP 限流很紧，网页跳转几乎不限）
+        for (url in UpdateSources.webCandidates(REPO, sourceId)) {
+            lastTried += 1
+            val tag = runCatching {
+                val request = Request.Builder().url(url).header("Accept", "text/html").build()
+                client.newCall(request).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    resp.request.url.toString().substringAfter("/tag/", "").takeIf { it.isNotBlank() }
+                }
+            }.getOrNull()
+            if (tag != null) return@withContext tag
+        }
+
+        val candidates = if (sourceId == UpdateSources.AUTO) {
+            LATEST_RELEASE_APIS
+        } else {
+            UpdateSources.apiCandidates(REPO, sourceId)
+        }
+        for (url in candidates) {
+            lastTried += 1
+            val tag = runCatching {
+                val request = Request.Builder()
+                    .url(url)
+                    .header("Accept", "application/vnd.github+json")
+                    .build()
+                client.newCall(request).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    val body = resp.body.string()
+                    Json.parseToJsonElement(body).jsonObject["tag_name"]?.jsonPrimitive?.content
+                }
+            }.getOrNull()
+            if (tag != null) return@withContext tag
+        }
+        null
     }
 
     /**
@@ -101,8 +169,12 @@ object UpdateCheck {
      * **名字里没有架构**（一个包同时含 arm64 与 x86_64 的 native 库）。
      * 用户按"arm64 版"去找，自然找不到。
      */
-    fun androidAssetName(version: String?, lite: Boolean): String =
-        "Android-" + (if (lite) "lite" else "full") + "-" + cleanVersion(version) + ".apk"
+    fun androidAssetName(version: String?, lite: Boolean, nightly: Boolean = false): String =
+        // 2.3.x 起的实际命名：JMNeXt-<v>_android.universal.<变体>.<类型>.apk。
+        // 旧写法 "Android-full-<v>.apk" 在 2.3.0 之后就不存在了，检查更新给的直链会 404。
+        // nightly 只产出 tracer：不混淆、可长期安装（与 workflow 的 assembleFullTracer 对应）。
+        "JMNeXt-" + cleanVersion(version) + "_android.universal." +
+            (if (lite) "lite" else "full") + "." + (if (nightly) "tracer" else "release") + ".apk"
 
     /**
      * 桌面端按系统与架构给出候选附件名，**第一个是最推荐的**（统一包，内含两套运行时，不用分辨架构）。
@@ -114,9 +186,16 @@ object UpdateCheck {
         val isArm = a.contains("arm") || a.contains("aarch64")
         val isWin = o.contains("win")
         return if (isWin) {
-            listOf("Windows-universal-$v.exe", "Windows-" + (if (isArm) "arm64" else "x64") + "-$v.zip")
+            // 统一包（两套运行时）排第一：用户不用分辨架构
+            listOf(
+                "JMNeXt-${v}_windows.universal.exe",
+                "JMNeXt-${v}_windows." + (if (isArm) "arm64" else "x64") + ".zip",
+            )
+        } else if (isArm) {
+            // Linux aarch64 的实际命名带 _linux.arm64.standard 后缀
+            listOf("JMNeXt-${v}_linux.arm64.standard.tar.gz")
         } else {
-            listOf("Linux-universal-$v.tar.gz", "Linux-" + (if (isArm) "aarch64" else "x86_64") + "-$v.tar.gz")
+            listOf("JMNeXt-${v}_linux.x86_64.standard.tar.gz")
         }
     }
 
@@ -128,4 +207,16 @@ object UpdateCheck {
 
     /** GitHub 的"最新发布"接口。 */
     const val LATEST_RELEASE_API = "https://api.github.com/repos/$REPO/releases/latest"
+
+    /** 拉取 release 的候选地址：官方 + 常用公共镜像（顺序即优先级）。 */
+    val LATEST_RELEASE_APIS: List<String> = UpdateSources.apiCandidates(REPO, UpdateSources.AUTO)
+
+    /**
+     * 最近一次 [fetchLatestTag] 实际试了几个源（2.3.3）。
+     *
+     * 失败时给调用方拼"已试过 N 个源"用 —— 只报一句"检查失败"，用户分不清是网络问题还是没发请求。
+     */
+    @Volatile
+    var lastTried: Int = 0
+        private set
 }
