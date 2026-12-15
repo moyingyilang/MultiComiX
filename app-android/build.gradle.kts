@@ -59,6 +59,9 @@ dependencies {
     // 搬迁自 JMNeXt 的界面组件需要：Coil 3 加载图片、扩展图标集（版本对齐主项目）
     implementation("io.coil-kt.coil3:coil-compose:3.6.3")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
+    // 动图 WebP 转 GIF（下载器技术更新）：awebp 解帧 + square gifencoder 编码
+    implementation("com.github.penfeizhou.android.animation:awebp:3.0.4")
+    implementation("com.squareup:gifencoder:0.10.1")
     implementation("androidx.compose.material:material-icons-extended")
     debugImplementation("androidx.compose.ui:ui-tooling")
     // Android 模块的单元测试走 JUnit4 运行器（kotlin("test") 在此不会解析到实现）
