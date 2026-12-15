@@ -1,5 +1,7 @@
 package com.multicomix.jm.data.sync
 
+import com.multicomix.core.tech.LibrarySyncService
+import com.multicomix.core.tech.SyncSummary
 import com.multicomix.jm.data.prefs.BlockStoreApi
 import com.multicomix.jm.data.prefs.FavoriteStore
 import com.multicomix.jm.data.prefs.HistoryStore
@@ -36,7 +38,7 @@ class SyncService(
     private val namespace: () -> String,
     private val device: String,
     private val clientFactory: (SyncConfig) -> WebDavClient = { WebDavClient(it.url, it.user, it.pass) },
-) {
+) : LibrarySyncService {
     private val json = kotlinx.serialization.json.Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -88,6 +90,19 @@ class SyncService(
             val at = favTomb[f.aid] ?: continue
             if (f.addedAt <= at) favorites.removeAid(ns, f.aid)
         }
+    }
+
+    override suspend fun sync(): Result<SyncSummary> = syncNow().map { r ->
+        SyncSummary(
+            historyCount = r.historyCount,
+            favoriteCount = r.favoriteCount,
+            blockedCount = r.blockedCount,
+            historyConflicts = r.historyConflicts,
+            favoriteConflicts = r.favoriteConflicts,
+            remoteExisted = r.remoteExisted,
+            deletedHistory = r.deletedHistory,
+            deletedFavorites = r.deletedFavorites,
+        )
     }
 
     suspend fun syncNow(): Result<SyncReport> = withContext(Dispatchers.IO) {

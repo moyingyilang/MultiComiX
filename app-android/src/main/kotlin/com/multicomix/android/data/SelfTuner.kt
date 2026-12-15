@@ -2,6 +2,8 @@ package com.multicomix.android.data
 
 import android.content.Context
 import com.multicomix.core.platform.KeyValueStore
+import com.multicomix.core.tech.SelfTuneService
+import com.multicomix.core.tech.TuneObservation
 import com.multicomix.android.data.prefs.SharedPrefsKeyValueStore
 import com.multicomix.jm.selftune.PageSample
 import com.multicomix.jm.selftune.SelfTune
@@ -22,7 +24,7 @@ import com.multicomix.jm.selftune.Tunables
  * 证据边界：接线只到"参数被读取、样本被记录"。算法是否真的改善体验必须靠真机数据，
  * 不许用"已接上"暗示效果。
  */
-object SelfTuner {
+object SelfTuner : SelfTuneService {
     private const val KEY_STATE = "state"
     private const val KEY_ENABLED = "enabled"
     private const val PREFS_NAME = "jm_selftune"
@@ -45,19 +47,31 @@ object SelfTuner {
     }
 
     /** 默认开启（用户的取向是"暗中优化"）。 */
-    var enabled: Boolean
+    override var enabled: Boolean
         get() = prefs?.getBoolean(KEY_ENABLED, true) ?: true
         set(value) { prefs?.putBoolean(KEY_ENABLED, value) }
 
     /** 当前这一窗口建议的预取深度（2 到 12，默认 6）；未初始化时为默认值。 */
-    val prefetchDepth: Int
+    override val prefetchDepth: Int
         get() = tune?.params()?.asInt(Tunables.prefetchDepth) ?: Tunables.prefetchDepth.default.toInt()
 
     fun onPage(sample: PageSample) {
         tune?.onPage(sample)
     }
 
-    fun onCancellation() {
+    override fun onPage(observation: TuneObservation) {
+        tune?.onPage(
+            PageSample(
+                latencyMs = observation.latencyMs,
+                bytes = observation.bytes,
+                hitCache = observation.hitCache,
+                failed = observation.failed,
+                dwellMs = observation.dwellMs,
+            ),
+        )
+    }
+
+    override fun onCancellation() {
         tune?.onCancellation()
     }
 }

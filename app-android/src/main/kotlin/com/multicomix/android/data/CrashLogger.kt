@@ -37,6 +37,13 @@ object CrashLogger {
     /** 是否有未读崩溃（启动时用来提示用户）。 */
     fun hasUnreadCrash(context: Context): Boolean = lastCrash(context) != null
 
+    /** 删除全部崩溃记录（用户已查看/导出后调用）。 */
+    fun clear(context: Context) {
+        dir(context).listFiles()
+            ?.filter { it.name.startsWith("crash-") }
+            ?.forEach { it.delete() }
+    }
+
     /** 把崩溃写成文件；返回写入的文件（失败返回 null）。 */
     fun record(context: Context, t: Throwable, extra: String? = null): File? = runCatching {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
