@@ -10,7 +10,7 @@ import com.multicomix.core.model.PageRef
 import com.multicomix.core.model.Paged
 import com.multicomix.core.model.Section
 import com.multicomix.core.source.Capability
-import com.multicomix.core.source.ComicSource
+import com.multicomix.core.source.LegacyComicSource
 import com.multicomix.core.source.CredentialField
 import com.multicomix.core.source.Session
 import com.multicomix.core.source.SourceCredential
@@ -20,7 +20,7 @@ import com.multicomix.jm.data.image.ImageUnscramble
 import com.multicomix.jm.data.remote.dto.ListItem
 
 /**
- * 把现有的 JM 实现（[JmRepository]）**适配**成统一的 [ComicSource]。
+ * 把现有的 JM 实现（[JmRepository]）**适配**成遗留的 [LegacyComicSource]，再经核心层适配器接入通用接口。
  *
  * 设计取舍：
  * - 这是**适配**而不是重写：`JmRepository` 的行为一律不动，只在外面套一层映射；
@@ -29,7 +29,7 @@ import com.multicomix.jm.data.remote.dto.ListItem
  * - `favorites` / `history` 的 DTO 不在当前已见的文件里，**第一版不实现**，并且 [capabilities]
  *   如实声明为不支持 —— 不假装支持、也不静默返回空数据。
  */
-class JmSource(private val repo: JmRepository) : ComicSource {
+class JmSource(private val repo: JmRepository) : LegacyComicSource {
 
     override val id: String = "jm"
     override val displayName: String = "JMComic"

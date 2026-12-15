@@ -1,5 +1,6 @@
 package com.multicomix.core.content
 
+import com.multicomix.core.comic.ComicSource
 import com.multicomix.core.model.Chapter
 import com.multicomix.core.model.Comic
 import com.multicomix.core.model.ComicDetail
@@ -7,22 +8,22 @@ import com.multicomix.core.model.ImageQuality
 import com.multicomix.core.model.PageRef
 import com.multicomix.core.model.Paged
 import com.multicomix.core.source.Capability
-import com.multicomix.core.source.ComicSource
+import com.multicomix.core.source.LegacyComicSource
 import com.multicomix.core.source.CredentialField
 import com.multicomix.core.source.Session
 import com.multicomix.core.source.SourceCredential
 import com.multicomix.core.source.SourceError
 
 /**
- * JMNeXt 时代留下的漫画单源接口（[ComicSource]）与通用 [ContentSource] 之间的适配器。
+ * JMNeXt 时代留下的漫画单源接口（[LegacyComicSource]）与通用 [ContentSource] 之间的适配器。
  *
  * 旧接口的 Comic/Chapter/PageRef/ImageQuality 形态被整体隔离在这里：
  * 新上层只依赖 [ContentSource] 与通用内容模型，后续新增的漫画源也可以直接实现新接口，
  * 不必再沿着 JMNeXt 的特有形状写。
  */
 class LegacyComicSourceAdapter(
-    private val source: ComicSource,
-) : ContentSource {
+    private val source: LegacyComicSource,
+) : ComicSource {
 
     override val id: String get() = source.id
     override val displayName: String get() = source.displayName

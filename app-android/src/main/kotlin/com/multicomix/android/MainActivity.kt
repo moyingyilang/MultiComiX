@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
  * MultiComiX 的界面入口 / 组成根。
  *
  * 三层在这里接线：
- * - 输入：组成根里构造 `ComicSource`（[AppSources]）；
+ * - 输入：组成根里构造具体源（[AppSources]），经 legacy 适配器接入通用接口；
  * - 中间：`ComicSourceBridge` 把源模型转成 `Ui*` 模型，并给出预设（[AppSources.presets]）；
  * - 底层：各屏幕与 [com.multicomix.android.ui.media.ImageMediaPlayer] 只消费 UI 模型，
  *   不认识任何具体源。

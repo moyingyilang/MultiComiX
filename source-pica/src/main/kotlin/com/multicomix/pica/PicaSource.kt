@@ -9,7 +9,7 @@ import com.multicomix.core.model.PageRef
 import com.multicomix.core.model.Paged
 import com.multicomix.core.model.Section
 import com.multicomix.core.source.Capability
-import com.multicomix.core.source.ComicSource
+import com.multicomix.core.source.LegacyComicSource
 import com.multicomix.core.source.CredentialField
 import com.multicomix.core.source.Session
 import com.multicomix.core.source.SourceCredential
@@ -17,7 +17,7 @@ import com.multicomix.core.source.SourceError
 import kotlinx.serialization.json.JsonElement
 
 /**
- * 把 [PicaClient] 适配成统一的 [ComicSource]。
+ * 把 [PicaClient] 适配成遗留的 [LegacyComicSource]，再经核心层适配器接入通用接口。
  *
  * **未验证**：从未对真实服务发过请求；端点为静态阅读所得（见 [PicaApi]）。
  *
@@ -25,7 +25,7 @@ import kotlinx.serialization.json.JsonElement
  * - `home()`：参照实现里没有"首页/推荐"端点，标为未实现；
  * - `history()`：同上。
  */
-class PicaSource(val client: PicaClient = PicaClient()) : ComicSource {
+class PicaSource(val client: PicaClient = PicaClient()) : LegacyComicSource {
 
     override val id: String = "pica"
     override val displayName: String = "PicACG"

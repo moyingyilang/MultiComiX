@@ -180,6 +180,7 @@ export TRICOMIX_PICA_SIGNINGKEY=…
 | --- | --- |
 | [`docs/status.md`](docs/status.md) | **新接手者优先阅读**：现状、环境问题、常用命令、过程教训、后续顺序 |
 | [`docs/standard-interface.md`](docs/standard-interface.md) | 初步标准化接口：通用内容/媒体模型、JMNeXt 遗产适配、音视频参考系 |
+| [`docs/comic-interface.md`](docs/comic-interface.md) | 漫画标准接口：三家并集、可选扩展接口与能力差异 |
 | [`docs/unverified.md`](docs/unverified.md) | 证据账本：哪些经过真实环境验证，哪些没有 |
 | [`docs/ui-port-plan.md`](docs/ui-port-plan.md) | 界面搬迁方案：JMNeXt 屏幕清单、逐屏改写清单与三处接口缺口 |
 | [`docs/design.md`](docs/design.md) | 设计草案：源接口、统一模型与各家映射、工程规则 |

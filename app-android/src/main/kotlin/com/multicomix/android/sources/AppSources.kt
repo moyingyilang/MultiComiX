@@ -35,7 +35,7 @@ object AppSources {
             PicaSource(),
             EhSource(EhClient(), EhHost.E_HENTAI),
         )
-        // 旧 ComicSource 是 JMNeXt 留下的漫画单源接口；统一包成通用 ContentSource 再交给中间层。
+        // 旧 LegacyComicSource 是 JMNeXt 留下的漫画单源接口；统一包成通用 ContentSource 再交给中间层。
         return sources.map { ContentSourceBridge(LegacyComicSourceAdapter(it), presets) }
     }
 }

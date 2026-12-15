@@ -62,7 +62,10 @@ sealed class SourceError(message: String) : Exception(message) {
 }
 
 /**
- * 内容源接口。
+ * JMNeXt 时代遗留的漫画单源接口。
+ *
+ * 新的通用内容接口是 [com.multicomix.core.content.ContentSource]；
+ * 这里只作为 legacy 被 [com.multicomix.core.content.LegacyComicSourceAdapter] 适配。
  *
  * 实现约定：
  * - 全部为 `suspend`，IO 自行切到合适的调度器；
@@ -73,7 +76,7 @@ sealed class SourceError(message: String) : Exception(message) {
  * - `imageRequest()` 必须把所有取图所需信息放进返回的 [ImageRequest]：
  *   请求头与像素变换，不把源私有细节留给界面。
  */
-interface ComicSource {
+interface LegacyComicSource {
     val id: String
     val displayName: String
     val capabilities: Set<Capability>

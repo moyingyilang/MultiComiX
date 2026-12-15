@@ -86,6 +86,7 @@ JMNeXt 时代留下的漫画单源接口 `ComicSource` 及其 `Comic/ComicDetail
 
 ## 五、下一步
 
+- 漫画域的标准接口与可选扩展见 [`comic-interface.md`](comic-interface.md)；
 - 让现有 JM/Pica/EH 逐步直接实现 `ContentSource`，或保持适配器稳定不变；
 - 音频/视频/小说源按同一契约接入（小说等确定参考实现再补解析）；
 - 中间层继续泛化 `UiComic/UiChapter` 这类展示命名，并按媒体类型定义呈现预设；

@@ -2,7 +2,7 @@ package com.multicomix.probe
 
 import com.multicomix.core.model.Comic
 import com.multicomix.core.model.ImageQuality
-import com.multicomix.core.source.ComicSource
+import com.multicomix.core.source.LegacyComicSource
 import com.multicomix.core.source.SourceCredential
 import com.multicomix.eh.EhClient
 import com.multicomix.eh.EhHost
@@ -78,7 +78,7 @@ fun main(args: Array<String>) = runBlocking {
 }
 
 /** 登录字段由源的 credentialFields 声明，探针不再猜 key。 */
-private suspend fun doLogin(source: ComicSource, user: String, pass: String, onOk: (String) -> Unit) {
+private suspend fun doLogin(source: LegacyComicSource, user: String, pass: String, onOk: (String) -> Unit) {
     val accountKey = source.credentialFields.firstOrNull { !it.secret }?.key ?: "username"
     val secretKey = source.credentialFields.firstOrNull { it.secret }?.key ?: "password"
     val credential = SourceCredential(mapOf(accountKey to user, secretKey to pass))
@@ -94,7 +94,7 @@ private fun printDry(urls: List<String>) {
     println("（dryRun：未发出任何请求）")
 }
 
-private suspend fun drive(source: ComicSource, query: String?, page: Int, label: String, full: Boolean, fav: Boolean) {
+private suspend fun drive(source: LegacyComicSource, query: String?, page: Int, label: String, full: Boolean, fav: Boolean) {
     println("能力: ${source.capabilities}")
 
     if (fav) {

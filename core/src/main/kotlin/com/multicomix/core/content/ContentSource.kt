@@ -16,7 +16,8 @@ import com.multicomix.core.source.SourceError
  * - 媒体选项（画质/清晰度/版本）由 [mediaOptions] 给出，[mediaRequest] 选定档位后
  *   必须把 URL、请求头、MIME、像素变换全部装进 [MediaRequest]，上层不再补源私有信息；
  * - 本机状态（播放进度、搜索历史、播放列表、下载记录）不属于源；
- * - 漫画源由 JMNeXt 时代遗留的 ComicSource 经 [LegacyComicSourceAdapter] 适配。
+ * - 漫画源可由 JMNeXt 时代遗留的 LegacyComicSource 经 [LegacyComicSourceAdapter] 适配，
+ *   新源直接实现本接口并可选实现 [com.multicomix.core.comic.ComicSource] 的扩展接口。
  */
 interface ContentSource {
     val id: String

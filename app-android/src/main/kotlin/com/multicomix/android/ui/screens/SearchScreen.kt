@@ -49,7 +49,7 @@ enum class SearchTab(val label: String) {
 /**
  * 搜索屏（搬迁自 JMNeXt 的 `SearchScreen`，按 `docs/ui-port-plan.md` 第六节的清单适配）。
  *
- * 只认中间 UI 层的 `UiSourceSession` 与 `Ui*` 模型，不认识 `ComicSource` / core 模型；
+ * 只认中间 UI 层的 `UiSourceSession` 与 `Ui*` 模型，不认识具体源 / core 模型；
  * 能力、登录字段、章节与封面都来自中转层。原实现里的排序/日期筛选、热词、随机推荐
  * 在统一接口里没有位置，因此这里不显示。
  */

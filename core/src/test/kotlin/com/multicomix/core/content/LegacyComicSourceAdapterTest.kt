@@ -10,7 +10,7 @@ import com.multicomix.core.model.PageRef
 import com.multicomix.core.model.Paged
 import com.multicomix.core.model.Section
 import com.multicomix.core.source.Capability
-import com.multicomix.core.source.ComicSource
+import com.multicomix.core.source.LegacyComicSource
 import com.multicomix.core.source.CredentialField
 import com.multicomix.core.source.Session
 import com.multicomix.core.source.SourceCredential
@@ -21,7 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-private class FakeComicSource : ComicSource {
+private class FakeComicSource : LegacyComicSource {
     override val id = "fake"
     override val displayName = "Fake"
     override val capabilities: Set<Capability> =

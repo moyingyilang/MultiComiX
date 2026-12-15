@@ -9,7 +9,7 @@ import com.multicomix.core.model.PageRef
 import com.multicomix.core.model.Paged
 import com.multicomix.core.model.Section
 import com.multicomix.core.source.Capability
-import com.multicomix.core.source.ComicSource
+import com.multicomix.core.source.LegacyComicSource
 import com.multicomix.core.source.CredentialField
 import com.multicomix.core.source.Session
 import com.multicomix.core.source.SourceCredential
@@ -27,7 +27,7 @@ import com.multicomix.core.source.SourceError
 class EhSource(
     val client: EhClient = EhClient(),
     val host: EhHost = EhHost.E_HENTAI,
-) : ComicSource {
+) : LegacyComicSource {
 
     override val id: String = "eh"
     override val displayName: String = "E-Hentai"

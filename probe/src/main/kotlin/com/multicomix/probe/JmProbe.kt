@@ -1,6 +1,6 @@
 package com.multicomix.probe
 
-import com.multicomix.core.source.ComicSource
+import com.multicomix.core.source.LegacyComicSource
 import com.multicomix.jm.data.JmRepository
 import com.multicomix.jm.data.auth.AuthStore
 import com.multicomix.jm.data.auth.SecureStore
@@ -47,7 +47,7 @@ private class MemoryKeys : SecretKeyProvider {
     override fun aesKey(alias: String): SecretKey = key
 }
 
-private fun createJmSource(): ComicSource {
+private fun createJmSource(): LegacyComicSource {
     val secure = SecureStore(prefs = MemoryStore(), keys = MemoryKeys())
     val repository = JmRepository.create(
         authStore = AuthStore(secure),
