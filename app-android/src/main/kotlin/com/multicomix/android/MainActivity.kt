@@ -58,6 +58,10 @@ import com.multicomix.android.ui.screens.LoginForm
 import com.multicomix.android.ui.screens.ReaderRoute
 import com.multicomix.android.ui.screens.SearchRoute
 import com.multicomix.android.ui.screens.SearchTab
+import com.multicomix.android.ui.screens.about.AboutScreen
+import com.multicomix.android.ui.screens.downloads.DownloadsScreen
+import com.multicomix.android.ui.screens.settings.BlockSettingsScreen
+import com.multicomix.android.ui.screens.settings.WebDavScreen
 import com.multicomix.uicore.bridge.UiReader
 import com.multicomix.uicore.bridge.UiSourceSession
 import com.multicomix.uicore.model.UiCapability
@@ -96,6 +100,10 @@ private sealed interface Screen {
     data object Search : Screen
     data class Detail(val detail: UiDetail) : Screen
     data class Reader(val chapter: UiUnit, val reader: UiReader) : Screen
+    data object About : Screen
+    data object Downloads : Screen
+    data object BlockSettings : Screen
+    data object WebDav : Screen
 }
 
 @Composable
@@ -265,6 +273,12 @@ private fun App() {
                             "history" -> status = "该源不支持历史"
                             "follow" -> status = "该源不支持追更"
                         }
+                        when (route) {
+                            "about" -> screen = Screen.About
+                            "downloads" -> screen = Screen.Downloads
+                            "block" -> screen = Screen.BlockSettings
+                            "webdav" -> screen = Screen.WebDav
+                        }
                         navOpen = false
                     },
                     onLoginClick = {
@@ -350,6 +364,13 @@ private fun App() {
                     onBack = { screen = Screen.Search },
                     onStatus = { status = it },
                 )
+                is Screen.About -> AboutScreen(onBack = { screen = Screen.Search })
+                is Screen.Downloads -> DownloadsScreen(
+                    downloader = app.downloader,
+                    onBack = { screen = Screen.Search },
+                )
+                is Screen.BlockSettings -> BlockSettingsScreen(onBack = { screen = Screen.Search })
+                is Screen.WebDav -> WebDavScreen(app = app, onBack = { screen = Screen.Search })
             }
         }
     }

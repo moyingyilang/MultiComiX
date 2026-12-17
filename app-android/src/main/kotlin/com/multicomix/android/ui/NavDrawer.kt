@@ -88,7 +88,13 @@ fun GlassSideNav(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 10.dp),
             )
-            listOf("设置" to "settings", "关于" to "about").forEach { (label, route) ->
+            listOf(
+                "设置" to "settings",
+                "下载" to "downloads",
+                "内容屏蔽" to "block",
+                "WebDAV 同步" to "webdav",
+                "关于" to "about",
+            ).forEach { (label, route) ->
                 NavRow(
                     label = label,
                     active = route == currentRoute,
