@@ -6,6 +6,24 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 
 /**
+ * 本地库的条目键：内容源 + 源内 id。
+ *
+ * 多源后不同源可能给出相同的原始 id（例如 JM 与 Pica 都有 `100`），
+ * 因此历史/收藏/墓碑一律以这个复合键判重，不能只用 aid。
+ */
+const val DEFAULT_SOURCE_ID = "jm"
+const val LIBRARY_KEY_SEP = "::"
+
+fun libraryKey(sourceId: String, id: String): String =
+    "${sourceId.ifBlank { DEFAULT_SOURCE_ID }}$LIBRARY_KEY_SEP$id"
+
+fun libraryKeySource(key: String): String =
+    if (key.contains(LIBRARY_KEY_SEP)) key.substringBefore(LIBRARY_KEY_SEP) else DEFAULT_SOURCE_ID
+
+fun libraryKeyId(key: String): String =
+    if (key.contains(LIBRARY_KEY_SEP)) key.substringAfter(LIBRARY_KEY_SEP) else key
+
+/**
  * 收藏 / 历史 / 屏蔽的存储后端。
  *
  * 抽出这一层是为了让 **Android 用 SQLite 关系表**，而 **桌面端继续用 JSON 键值**：

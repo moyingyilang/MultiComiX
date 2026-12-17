@@ -15,6 +15,11 @@ const val LOCAL_NAMESPACE = "local"
 @Serializable
 data class HistoryEntry(
     val aid: String,
+    /**
+     * 内容源 id（jm / pica / eh …）。默认 jm 只用于兼容旧 JMNeXt 数据；
+     * 新写入必须由调用方显式给出，否则不同源的同名 id 会互相覆盖。
+     */
+    val sourceId: String = DEFAULT_SOURCE_ID,
     /** 最后读到的章节 id；空表示只知道读过这本、不知道读到哪。 */
     val chapterId: String = "",
     /** 该话内的页码（0 起）。 */
@@ -60,13 +65,19 @@ class HistoryStore(
     fun record(namespace: String, entry: HistoryEntry) {
         if (entry.aid.isBlank()) return
         val now = entry.updatedAt.takeIf { it > 0L } ?: System.currentTimeMillis()
-        val merged = (listOf(entry.copy(updatedAt = now)) + all(namespace).filterNot { it.aid == entry.aid })
+        val key = libraryKey(entry.sourceId, entry.aid)
+        val merged = (listOf(entry.copy(updatedAt = now)) + all(namespace).filterNot {
+            libraryKey(it.sourceId, it.aid) == key
+        })
             .sortedByDescending { it.updatedAt }
             .take(limit)
         save(namespace, merged)
     }
 
-    fun remove(namespace: String, aid: String) = save(namespace, all(namespace).filterNot { it.aid == aid })
+    fun remove(namespace: String, sourceId: String, aid: String) =
+        save(namespace, all(namespace).filterNot {
+            it.sourceId == sourceId && it.aid == aid
+        })
 
     /**
      * 把服务端导入的条目并进本地（2.3.4.0）。
@@ -76,8 +87,9 @@ class HistoryStore(
      */
     fun mergeImported(namespace: String, incoming: List<HistoryEntry>) {
         if (incoming.isEmpty()) return
-        val merged = (all(namespace) + incoming)
-            .associateBy { it.aid }
+        // 本地优先：已存在的本地条目不被远端导入覆盖。
+        val merged = (incoming + all(namespace))
+            .associateBy { libraryKey(it.sourceId, it.aid) }
             .values
             .sortedByDescending { it.updatedAt }
         save(namespace, merged)
@@ -92,6 +104,8 @@ class HistoryStore(
 @Serializable
 data class FavoriteEntry(
     val aid: String,
+    /** 内容源 id；默认 jm 仅用于兼容旧数据。 */
+    val sourceId: String = DEFAULT_SOURCE_ID,
     /** 服务端收藏夹 id；空表示"全部/默认夹"。 */
     val folderId: String = "",
     val title: String = "",
@@ -115,9 +129,10 @@ class FavoriteStore(
     /** 明确"设为已收藏"。与 toggle 不同：已是收藏态时不翻转，用于成功响应后的落库。 */
     fun add(namespace: String, entry: FavoriteEntry) {
         if (entry.aid.isBlank()) return
-        backend.clearDeleted(namespace, entry.aid)   // 用户重新收藏，墓碑作废
+        val key = libraryKey(entry.sourceId, entry.aid)
+        backend.clearDeleted(namespace, key)   // 用户重新收藏，墓碑作废
         val current = all(namespace)
-        if (current.any { it.aid == entry.aid }) return
+        if (current.any { libraryKey(it.sourceId, it.aid) == key }) return
         val now = entry.addedAt.takeIf { it > 0L } ?: System.currentTimeMillis()
         save(
             namespace,
@@ -126,9 +141,10 @@ class FavoriteStore(
     }
 
     /** 明确"设为未收藏"：删本地记录并留墓碑，避免下次从账号拉回来复活。 */
-    fun removeAid(namespace: String, aid: String) {
-        backend.markDeleted(namespace, aid)
-        save(namespace, all(namespace).filterNot { it.aid == aid })
+    fun removeAid(namespace: String, sourceId: String, aid: String) {
+        val key = libraryKey(sourceId, aid)
+        backend.markDeleted(namespace, key)
+        save(namespace, all(namespace).filterNot { it.sourceId == sourceId && it.aid == aid })
     }
 
     /** 本地删过的作品 id（合并账号数据时要跳过）。 */
@@ -136,14 +152,16 @@ class FavoriteStore(
 
     fun all(namespace: String): List<FavoriteEntry> = backend.favorites(namespace)
 
-    fun has(namespace: String, aid: String): Boolean = all(namespace).any { it.aid == aid }
+    fun has(namespace: String, sourceId: String, aid: String): Boolean =
+        all(namespace).any { it.sourceId == sourceId && it.aid == aid }
 
     /** 幂等切换，返回切换后是否处于"已收藏"。 */
     fun toggle(namespace: String, entry: FavoriteEntry): Boolean {
         if (entry.aid.isBlank()) return false
+        val key = libraryKey(entry.sourceId, entry.aid)
         val current = all(namespace)
-        if (current.any { it.aid == entry.aid }) {
-            save(namespace, current.filterNot { it.aid == entry.aid })
+        if (current.any { libraryKey(it.sourceId, it.aid) == key }) {
+            save(namespace, current.filterNot { libraryKey(it.sourceId, it.aid) == key })
             return false
         }
         val now = entry.addedAt.takeIf { it > 0L } ?: System.currentTimeMillis()

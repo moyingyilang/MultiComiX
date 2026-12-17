@@ -62,12 +62,23 @@ class LocalStoresTest {
     }
 
     @Test
+    fun historyIsSourceScopedByCompositeKey() {
+        val s = HistoryStore(FakeStore())
+        s.record("u1", HistoryEntry(aid = "100", sourceId = "jm", chapterId = "c-jm", updatedAt = 100))
+        s.record("u1", HistoryEntry(aid = "100", sourceId = "pica", chapterId = "c-pica", updatedAt = 200))
+        assertEquals(2, s.all("u1").size, "不同源的同名 id 应各自保留")
+        assertEquals(setOf("jm", "pica"), s.all("u1").map { it.sourceId }.toSet())
+        s.remove("u1", "jm", "100")
+        assertEquals(listOf("pica"), s.all("u1").map { it.sourceId })
+    }
+
+    @Test
     fun favoriteToggleIsIdempotent() {
         val s = FavoriteStore(FakeStore())
         assertTrue(s.toggle("u1", FavoriteEntry(aid = "9", addedAt = 1)))
-        assertTrue(s.has("u1", "9"))
+        assertTrue(s.has("u1", "jm", "9"))
         assertFalse(s.toggle("u1", FavoriteEntry(aid = "9", addedAt = 2)), "第二次应取消收藏")
-        assertFalse(s.has("u1", "9"))
+        assertFalse(s.has("u1", "jm", "9"))
         assertEquals(0, s.all("u1").size)
     }
 
@@ -78,5 +89,17 @@ class LocalStoresTest {
         s.toggle("u1", FavoriteEntry(aid = "b", addedAt = 2))
         s.toggle("u1", FavoriteEntry(aid = "c", addedAt = 3))
         assertEquals(listOf("c", "b"), s.all("u1").map { it.aid })
+    }
+
+    @Test
+    fun favoriteToggleIsSourceScoped() {
+        val s = FavoriteStore(FakeStore())
+        assertTrue(s.toggle("u1", FavoriteEntry(aid = "9", sourceId = "jm", addedAt = 1)))
+        assertTrue(s.toggle("u1", FavoriteEntry(aid = "9", sourceId = "pica", addedAt = 2)))
+        assertTrue(s.has("u1", "jm", "9"))
+        assertTrue(s.has("u1", "pica", "9"))
+        assertFalse(s.toggle("u1", FavoriteEntry(aid = "9", sourceId = "jm", addedAt = 3)))
+        assertFalse(s.has("u1", "jm", "9"))
+        assertTrue(s.has("u1", "pica", "9"))
     }
 }

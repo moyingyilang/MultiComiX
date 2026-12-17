@@ -2,6 +2,9 @@ package com.multicomix.jm.data.sync
 
 import com.multicomix.jm.data.prefs.FavoriteEntry
 import com.multicomix.jm.data.prefs.HistoryEntry
+import com.multicomix.jm.data.prefs.DEFAULT_SOURCE_ID
+import com.multicomix.jm.data.prefs.LIBRARY_KEY_SEP
+import com.multicomix.jm.data.prefs.libraryKey
 
 /**
  * 纯函数合并：本地 + 远端 → 新载荷。
@@ -29,20 +32,22 @@ fun mergeSyncPayloads(
 
     var historyConflicts = 0
     val historyMap = LinkedHashMap<String, HistoryEntry>()
-    for (e in local.history) historyMap[e.aid] = e
+    for (e in local.history) historyMap[libraryKey(e.sourceId, e.aid)] = e
     for (r in remoteHistory) {
-        val cur = historyMap[r.aid]
-        if (cur == null) historyMap[r.aid] = r
-        else if (r.updatedAt > cur.updatedAt) { historyMap[r.aid] = r; historyConflicts++ }
+        val key = libraryKey(r.sourceId, r.aid)
+        val cur = historyMap[key]
+        if (cur == null) historyMap[key] = r
+        else if (r.updatedAt > cur.updatedAt) { historyMap[key] = r; historyConflicts++ }
     }
 
     var favoriteConflicts = 0
     val favoriteMap = LinkedHashMap<String, FavoriteEntry>()
-    for (e in local.favorites) favoriteMap[e.aid] = e
+    for (e in local.favorites) favoriteMap[libraryKey(e.sourceId, e.aid)] = e
     for (r in remoteFavorites) {
-        val cur = favoriteMap[r.aid]
-        if (cur == null) favoriteMap[r.aid] = r
-        else if (r.addedAt > cur.addedAt) { favoriteMap[r.aid] = r; favoriteConflicts++ }
+        val key = libraryKey(r.sourceId, r.aid)
+        val cur = favoriteMap[key]
+        if (cur == null) favoriteMap[key] = r
+        else if (r.addedAt > cur.addedAt) { favoriteMap[key] = r; favoriteConflicts++ }
     }
 
     val delHistory = histTombs.filter { (id, at) -> historyMap[id]?.let { it.updatedAt <= at } ?: false }.keys
@@ -93,8 +98,10 @@ private fun latestTombstones(list: List<Tombstone>, now: Long): Map<String, Long
     for (t in list) {
         if (t.deletedAt <= 0) continue
         if (now - t.deletedAt > SyncPayload.TOMBSTONE_TTL_MS) continue
-        val cur = m[t.id]
-        if (cur == null || t.deletedAt > cur) m[t.id] = t.deletedAt
+        // 旧版墓碑只有裸 aid（JM 单源时代）；归一到 JM 复合键，避免与多源新键错位。
+        val key = if (t.id.contains(LIBRARY_KEY_SEP)) t.id else libraryKey(DEFAULT_SOURCE_ID, t.id)
+        val cur = m[key]
+        if (cur == null || t.deletedAt > cur) m[key] = t.deletedAt
     }
     return m
 }

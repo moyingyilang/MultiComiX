@@ -8,6 +8,9 @@ import com.multicomix.jm.data.prefs.BlockKind
 import com.multicomix.jm.data.prefs.FavoriteEntry
 import com.multicomix.jm.data.prefs.HistoryEntry
 import com.multicomix.jm.data.prefs.LibraryBackend
+import com.multicomix.jm.data.prefs.libraryKey
+import com.multicomix.jm.data.prefs.libraryKeyId
+import com.multicomix.jm.data.prefs.libraryKeySource
 import com.multicomix.jm.data.remote.JmJson
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -27,14 +30,17 @@ class SqliteLibraryBackend(context: Context) : LibraryBackend {
     ).use { c ->
         buildList {
             while (c.moveToNext()) add(
-                FavoriteEntry(
-                    aid = c.getString(c.getColumnIndexOrThrow("aid")),
+                c.getString(c.getColumnIndexOrThrow("aid")).let { key ->
+                    FavoriteEntry(
+                    aid = libraryKeyId(key),
+                    sourceId = libraryKeySource(key),
                     folderId = c.getString(c.getColumnIndexOrThrow("folder_id")).orEmpty(),
                     title = c.getString(c.getColumnIndexOrThrow("title")).orEmpty(),
                     cover = c.getString(c.getColumnIndexOrThrow("cover")),
                     addedAt = c.getLong(c.getColumnIndexOrThrow("added_at")),
                     source = c.getString(c.getColumnIndexOrThrow("source")) ?: "local",
-                )
+                    )
+                }
             )
         }
     }
@@ -48,7 +54,7 @@ class SqliteLibraryBackend(context: Context) : LibraryBackend {
                 if (e.aid.isBlank()) continue
                 w.insertWithOnConflict(TABLE_FAVORITES, null, ContentValues().apply {
                     put("namespace", namespace)
-                    put("aid", e.aid)
+                    put("aid", libraryKey(e.sourceId, e.aid))
                     put("folder_id", e.folderId)
                     put("title", e.title)
                     put("cover", e.cover)
@@ -65,15 +71,18 @@ class SqliteLibraryBackend(context: Context) : LibraryBackend {
     ).use { c ->
         buildList {
             while (c.moveToNext()) add(
-                HistoryEntry(
-                    aid = c.getString(c.getColumnIndexOrThrow("aid")),
+                c.getString(c.getColumnIndexOrThrow("aid")).let { key ->
+                    HistoryEntry(
+                    aid = libraryKeyId(key),
+                    sourceId = libraryKeySource(key),
                     chapterId = c.getString(c.getColumnIndexOrThrow("chapter_id")).orEmpty(),
                     page = c.getInt(c.getColumnIndexOrThrow("page")),
                     title = c.getString(c.getColumnIndexOrThrow("title")).orEmpty(),
                     cover = c.getString(c.getColumnIndexOrThrow("cover")),
                     updatedAt = c.getLong(c.getColumnIndexOrThrow("updated_at")),
                     source = c.getString(c.getColumnIndexOrThrow("source")) ?: "local",
-                )
+                    )
+                }
             )
         }
     }
@@ -87,7 +96,7 @@ class SqliteLibraryBackend(context: Context) : LibraryBackend {
                 if (e.aid.isBlank()) continue
                 w.insertWithOnConflict(TABLE_HISTORY, null, ContentValues().apply {
                     put("namespace", namespace)
-                    put("aid", e.aid)
+                    put("aid", libraryKey(e.sourceId, e.aid))
                     put("chapter_id", e.chapterId)
                     put("page", e.page)
                     put("title", e.title)
@@ -144,7 +153,7 @@ class SqliteLibraryBackend(context: Context) : LibraryBackend {
                 val list = runCatching { JmJson.decodeFromString(favSer, value) }.getOrNull().orEmpty()
                 for (e in list) {
                     w.insertWithOnConflict(TABLE_FAVORITES, null, ContentValues().apply {
-                        put("namespace", ns); put("aid", e.aid); put("folder_id", e.folderId)
+                        put("namespace", ns); put("aid", libraryKey(e.sourceId, e.aid)); put("folder_id", e.folderId)
                         put("title", e.title); put("cover", e.cover); put("added_at", e.addedAt)
                         put("source", e.source)
                     }, SQLiteDatabase.CONFLICT_IGNORE)
@@ -156,7 +165,7 @@ class SqliteLibraryBackend(context: Context) : LibraryBackend {
                 val list = runCatching { JmJson.decodeFromString(histSer, value) }.getOrNull().orEmpty()
                 for (e in list) {
                     w.insertWithOnConflict(TABLE_HISTORY, null, ContentValues().apply {
-                        put("namespace", ns); put("aid", e.aid); put("chapter_id", e.chapterId)
+                        put("namespace", ns); put("aid", libraryKey(e.sourceId, e.aid)); put("chapter_id", e.chapterId)
                         put("page", e.page); put("title", e.title); put("cover", e.cover)
                         put("updated_at", e.updatedAt); put("source", e.source)
                     }, SQLiteDatabase.CONFLICT_IGNORE)

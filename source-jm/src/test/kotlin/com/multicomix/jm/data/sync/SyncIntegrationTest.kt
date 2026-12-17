@@ -128,7 +128,7 @@ class SyncDeletionTest {
         assertEquals(1, b.favorites.all("ns").size)
 
         // B 本机取消收藏并同步 → A 同步后也应删除
-        b.favorites.removeAid("ns", "42")
+        b.favorites.removeAid("ns", "jm", "42")
         b.service().syncNow().getOrThrow()
         assertEquals(0, b.favorites.all("ns").size, "本机删除后不应被远端复活")
 
@@ -142,7 +142,7 @@ class SyncDeletionTest {
         a.favorites.add("ns", FavoriteEntry(aid = "7", title = "x", addedAt = 10))
         a.service().syncNow().getOrThrow()
 
-        a.favorites.removeAid("ns", "7")
+        a.favorites.removeAid("ns", "jm", "7")
         a.service().syncNow().getOrThrow()
         assertEquals(0, a.favorites.all("ns").size)
 

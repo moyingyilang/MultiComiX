@@ -3,8 +3,11 @@ package com.multicomix.jm.data.sync
 import com.multicomix.core.tech.LibrarySyncService
 import com.multicomix.core.tech.SyncSummary
 import com.multicomix.jm.data.prefs.BlockStoreApi
+import com.multicomix.jm.data.prefs.DEFAULT_SOURCE_ID
 import com.multicomix.jm.data.prefs.FavoriteStore
 import com.multicomix.jm.data.prefs.HistoryStore
+import com.multicomix.jm.data.prefs.LIBRARY_KEY_SEP
+import com.multicomix.jm.data.prefs.libraryKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -76,19 +79,21 @@ class SyncService(
         // 屏蔽墓碑：删掉本机仍存在、但已被墓碑标记的项
 
         // 墓碑生效：本地有、但合并结果里没有、且墓碑时间晚于条目时间 → 删除
-        val keepHistory = payload.history.map { it.aid }.toSet()
-        val histTomb = payload.deletedHistory.associate { it.id to it.deletedAt }
+        val keepHistory = payload.history.map { libraryKey(it.sourceId, it.aid) }.toSet()
+        val histTomb = payload.deletedHistory.associate { normalizeTombKey(it.id) to it.deletedAt }
         for (h in history.all(ns)) {
-            if (h.aid in keepHistory) continue
-            val at = histTomb[h.aid] ?: continue
-            if (h.updatedAt <= at) history.remove(ns, h.aid)
+            val key = libraryKey(h.sourceId, h.aid)
+            if (key in keepHistory) continue
+            val at = histTomb[key] ?: continue
+            if (h.updatedAt <= at) history.remove(ns, h.sourceId, h.aid)
         }
-        val keepFav = payload.favorites.map { it.aid }.toSet()
-        val favTomb = payload.deletedFavorites.associate { it.id to it.deletedAt }
+        val keepFav = payload.favorites.map { libraryKey(it.sourceId, it.aid) }.toSet()
+        val favTomb = payload.deletedFavorites.associate { normalizeTombKey(it.id) to it.deletedAt }
         for (f in favorites.all(ns)) {
-            if (f.aid in keepFav) continue
-            val at = favTomb[f.aid] ?: continue
-            if (f.addedAt <= at) favorites.removeAid(ns, f.aid)
+            val key = libraryKey(f.sourceId, f.aid)
+            if (key in keepFav) continue
+            val at = favTomb[key] ?: continue
+            if (f.addedAt <= at) favorites.removeAid(ns, f.sourceId, f.aid)
         }
     }
 
@@ -123,8 +128,16 @@ class SyncService(
                     now,
                 ),
             ),
-            deletedHistory = local.deletedHistory + deletedSince(baseline?.history?.map { it.aid }.orEmpty(), local.history.map { it.aid }, now),
-            deletedFavorites = local.deletedFavorites + deletedSince(baseline?.favorites?.map { it.aid }.orEmpty(), local.favorites.map { it.aid }, now),
+            deletedHistory = local.deletedHistory + deletedSince(
+                baseline?.history?.map { libraryKey(it.sourceId, it.aid) }.orEmpty(),
+                local.history.map { libraryKey(it.sourceId, it.aid) },
+                now,
+            ),
+            deletedFavorites = local.deletedFavorites + deletedSince(
+                baseline?.favorites?.map { libraryKey(it.sourceId, it.aid) }.orEmpty(),
+                local.favorites.map { libraryKey(it.sourceId, it.aid) },
+                now,
+            ),
         )
 
         // 2) 拉远端（不存在 → null）
@@ -168,3 +181,6 @@ class SyncService(
 
     private fun decode(text: String): SyncPayload = json.decodeFromString(SyncPayload.serializer(), text)
 }
+
+private fun normalizeTombKey(id: String): String =
+    if (id.contains(LIBRARY_KEY_SEP)) id else libraryKey(DEFAULT_SOURCE_ID, id)
