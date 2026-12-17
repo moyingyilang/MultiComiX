@@ -59,6 +59,7 @@ fun SearchRoute(
     history: SearchHistory,
     login: @Composable () -> Unit,
     onOpen: (UiContent) -> Unit,
+    onLongClick: (UiContent) -> Unit = {},
     /** 外部（侧栏）请求切换到的页签；为 null 表示由本屏自行决定。 */
     requestedTab: SearchTab? = null,
     onRecentsChanged: () -> Unit = {},
@@ -219,7 +220,12 @@ fun SearchRoute(
                     MessageState(title = "该源不支持${tab.label}", description = "换一个页签，或换一个图源")
                 results.isEmpty() && sections.isEmpty() && !busy && tab == SearchTab.Search ->
                     MessageState(title = "还没有内容", description = "换个关键词试试")
-                else -> ComicResults(sections = sections, results = results, onOpen = onOpen)
+                else -> ComicResults(
+                    sections = sections,
+                    results = results,
+                    onOpen = onOpen,
+                    onLongClick = onLongClick,
+                )
             }
         }
 

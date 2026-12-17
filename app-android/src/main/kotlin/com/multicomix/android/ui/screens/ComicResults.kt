@@ -36,6 +36,7 @@ fun ComicResults(
     sections: List<UiSection>,
     results: List<UiContent>,
     onOpen: (UiContent) -> Unit,
+    onLongClick: (UiContent) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // 横向卡片宽度：手机上大约一屏露出 2.5 张，与常见漫画应用一致
@@ -62,7 +63,11 @@ fun ComicResults(
                     ) {
                         items(sec.items, key = { "${sec.title}-${it.id}" }) { comic ->
                             Column(Modifier.width(cardWidth).jmAnimateItem(this)) {
-                                ComicCard(comic = comic, onClick = { onOpen(comic) })
+                                ComicCard(
+                                    comic = comic,
+                                    onClick = { onOpen(comic) },
+                                    onLongClick = { onLongClick(comic) },
+                                )
                             }
                         }
                     }
@@ -70,7 +75,12 @@ fun ComicResults(
             }
         } else {
             items(results, key = { it.id }) { comic ->
-                ComicCard(comic = comic, onClick = { onOpen(comic) }, modifier = Modifier.jmAnimateItem(this))
+                ComicCard(
+                    comic = comic,
+                    onClick = { onOpen(comic) },
+                    onLongClick = { onLongClick(comic) },
+                    modifier = Modifier.jmAnimateItem(this),
+                )
             }
         }
     }

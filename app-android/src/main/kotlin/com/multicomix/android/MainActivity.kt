@@ -37,8 +37,11 @@ import com.multicomix.android.data.wallpaper.WallpaperMode
 import com.multicomix.android.data.wallpaper.WallpaperState
 import com.multicomix.android.sources.AppSources
 import com.multicomix.android.ui.GlassSideNav
+import com.multicomix.android.ui.ComicActionDialog
+import com.multicomix.android.ui.ComicActions
 import com.multicomix.android.ui.DevVerificationWarning
 import com.multicomix.android.ui.DevVerificationWarningDialog
+import com.multicomix.android.ui.LocalComicActions
 import com.multicomix.android.ui.LocalRepository
 import com.multicomix.android.ui.LocalTagBlocker
 import com.multicomix.android.ui.LocalTagDisplay
@@ -46,6 +49,7 @@ import com.multicomix.android.ui.LocalUiOptions
 import com.multicomix.android.ui.LocalWallpaper
 import com.multicomix.android.ui.LocalWallpaperStore
 import com.multicomix.android.ui.NoticeHost
+import com.multicomix.android.ui.Notices
 import com.multicomix.android.ui.UiOptions
 import com.multicomix.android.ui.SearchHistory
 import com.multicomix.android.ui.components.GlassTopBar
@@ -68,6 +72,7 @@ import com.multicomix.uicore.model.UiCapability
 import com.multicomix.uicore.model.UiContent
 import com.multicomix.uicore.model.UiDetail
 import com.multicomix.uicore.model.UiUnit
+import com.multicomix.jm.data.prefs.libraryKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -125,6 +130,8 @@ private fun App() {
     val tagNames by tagNamesFlow.collectAsStateWithLifecycle()
     val wallpaperFlow = remember(app) { app.wallpaperStore.state }
     val wallpaper by wallpaperFlow.collectAsStateWithLifecycle()
+    var comicActionContent by remember { mutableStateOf<UiContent?>(null) }
+    val comicActions = remember { ComicActions { comicActionContent = it } }
 
     LaunchedEffect(Unit) {
         runCatching { app.tagLibrary.syncOnLaunch() }
@@ -211,6 +218,7 @@ private fun App() {
     CompositionLocalProvider(LocalUiOptions provides uiOptions) {
     CompositionLocalProvider(
         LocalRepository provides app.repository,
+        LocalComicActions provides comicActions,
         LocalTagBlocker provides app.tagBlocker,
         LocalTagDisplay provides { raw: String -> tagNames.display(raw) },
         LocalWallpaperStore provides app.wallpaperStore,
@@ -222,6 +230,23 @@ private fun App() {
                 DevVerificationWarning.markShown(context, BuildConfig.VERSION_CODE)
                 showDevWarn = false
             },
+        )
+    }
+    comicActionContent?.let { content ->
+        ComicActionDialog(
+            content = content,
+            onBlockWork = {
+                app.blockStore.addWork(libraryKey(content.sourceId, content.id))
+                Notices.success("已屏蔽本作")
+                comicActionContent = null
+            },
+            onBlockAuthor = {
+                val author = content.creators.firstOrNull().orEmpty().substringBefore(',').trim()
+                if (author.isNotEmpty()) app.blockStore.addWord(author)
+                Notices.success("已屏蔽作者：$author")
+                comicActionContent = null
+            },
+            onDismiss = { comicActionContent = null },
         )
     }
     Scaffold(
@@ -345,6 +370,7 @@ private fun App() {
                     onOpen = { comic ->
                         openDetail(comic, current, scope, { status = it }) { screen = it }
                     },
+                    onLongClick = { comicActions.show(it) },
                 )
                 is Screen.Detail -> DetailRoute(
                     detail = s.detail,

@@ -1,6 +1,7 @@
 package com.multicomix.android.ui.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,15 +25,17 @@ import com.multicomix.uicore.model.UiContent
  * 不认识任何图源，也不认识 core 的源模型。
  */
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun ComicCard(
     comic: UiContent,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(8.dp),
     ) {
         AsyncImage(
