@@ -23,8 +23,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.multicomix.android.R
 import com.multicomix.android.ui.LocalUiOptions
 import com.multicomix.android.ui.theme.JmTheme
 import com.multicomix.android.ui.theme.Spacing
@@ -56,7 +58,7 @@ fun LoadingBox(modifier: Modifier = Modifier) {
             }
             if (slow) {
                 Text(
-                    text = "网络较慢，还在加载…",
+                    text = stringResource(R.string.mc_loading_slow),
                     style = MaterialTheme.typography.labelSmall,
                     color = JmTheme.colors.textTertiary,
                     modifier = Modifier.padding(top = Spacing.sm),
@@ -110,7 +112,7 @@ fun MessageState(
         }
         if (onRetry != null) {
             TextButton(onClick = onRetry, modifier = Modifier.padding(top = Spacing.sm)) {
-                Text("重试", color = c.accent)
+                Text(stringResource(R.string.common_retry), color = c.accent)
             }
         }
     }
@@ -123,7 +125,7 @@ fun ErrorBox(
     modifier: Modifier = Modifier,
     onRetry: (() -> Unit)? = null,
 ) = MessageState(
-    title = "加载失败",
+    title = stringResource(R.string.common_load_failed),
     description = message,
     icon = Icons.Filled.CloudOff,
     onRetry = onRetry,

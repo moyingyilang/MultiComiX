@@ -1,5 +1,6 @@
 package com.multicomix.android.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -11,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.multicomix.android.R
 import com.multicomix.android.ui.theme.Radius
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -114,15 +116,15 @@ object GlassHost {
  * [blurRadius] 为 null 表示这一档**不做** backdrop 采样。
  */
 enum class GlassQuality(
-    val label: String,
-    val desc: String,
+    @StringRes val labelRes: Int,
+    @StringRes val descRes: Int,
     val blurRadius: Dp?,
     val saturation: Float,
     val noise: Float,
 ) {
-    High("高", "真实模糊，半径 12dp —— 最好看，低端机可能掉帧", 24.dp, 1.8f, 0.10f),
-    Medium("中", "真实模糊，半径 8dp —— 默认，观感与性能折中", 12.dp, 1.5f, 0.06f),
-    Off("关", "不做背景采样，退回半透明填充 —— 最省电，适合低端机", null, 1f, 0f);
+    High(R.string.glass_high, R.string.glass_high_desc, 24.dp, 1.8f, 0.10f),
+    Medium(R.string.glass_medium, R.string.glass_medium_desc, 12.dp, 1.5f, 0.06f),
+    Off(R.string.glass_off, R.string.glass_off_desc, null, 1f, 0f);
 
     val usesBackdrop: Boolean get() = blurRadius != null
 }

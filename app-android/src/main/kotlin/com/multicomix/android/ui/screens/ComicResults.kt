@@ -13,8 +13,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.multicomix.android.R
 import com.multicomix.android.ui.components.ComicCard
 import com.multicomix.android.ui.components.jmAnimateItem
 import com.multicomix.uicore.model.UiContent
@@ -50,7 +52,7 @@ fun ComicResults(
             sections.forEach { sec ->
                 item(key = "sec-${sec.title}") {
                     Text(
-                        sec.title.ifBlank { "未命名分区" },
+                        sec.title.ifBlank { stringResource(R.string.mc_untitled_section) },
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp),

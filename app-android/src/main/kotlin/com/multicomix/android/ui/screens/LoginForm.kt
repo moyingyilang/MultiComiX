@@ -11,9 +11,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.multicomix.android.R
 import com.multicomix.uicore.model.UiCredentialField
 
 /**
@@ -35,10 +37,16 @@ fun LoginForm(
 ) {
     Column {
         fields.forEach { field ->
+            val label = when (field.key) {
+                "username" -> stringResource(R.string.auth_username)
+                "password" -> stringResource(R.string.auth_password)
+                "email" -> stringResource(R.string.auth_email)
+                else -> field.label
+            }
             OutlinedTextField(
                 value = values[field.key].orEmpty(),
                 onValueChange = { onValueChange(field.key, it) },
-                label = { Text(field.label) },
+                label = { Text(label) },
                 singleLine = true,
                 visualTransformation = if (field.secret) {
                     PasswordVisualTransformation()
@@ -49,8 +57,12 @@ fun LoginForm(
             )
         }
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !busy && canLogin, onClick = onLogin) { Text("登录") }
-            Button(enabled = !busy, onClick = onLogout) { Text("登出") }
+            Button(enabled = !busy && canLogin, onClick = onLogin) {
+                Text(stringResource(R.string.auth_login))
+            }
+            Button(enabled = !busy, onClick = onLogout) {
+                Text(stringResource(R.string.mc_logout))
+            }
         }
         if (status.isNotBlank()) {
             Text(status, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))

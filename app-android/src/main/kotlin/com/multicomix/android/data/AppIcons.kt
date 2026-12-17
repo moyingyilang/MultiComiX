@@ -3,6 +3,8 @@ package com.multicomix.android.data
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.annotation.StringRes
+import com.multicomix.android.R
 
 /**
  * 桌面图标可选（2.3.3）。
@@ -16,13 +18,13 @@ import android.content.pm.PackageManager
  */
 enum class AppIcon(
     val id: String,
-    val label: String,
+    @StringRes val labelRes: Int,
     val aliasName: String,
 ) {
-    OrangeDark("od", "深底 · 橙", "com.multicomix.MainActivityOD"),
-    OrangeLight("ol", "浅底 · 橙", "com.multicomix.MainActivityOL"),
-    CyanDark("cd", "深底 · 青", "com.multicomix.MainActivityCD"),
-    CyanLight("cl", "浅底 · 青", "com.multicomix.MainActivityCL"),
+    OrangeDark("od", R.string.app_icon_od, "com.multicomix.MainActivityOD"),
+    OrangeLight("ol", R.string.app_icon_ol, "com.multicomix.MainActivityOL"),
+    CyanDark("cd", R.string.app_icon_cd, "com.multicomix.MainActivityCD"),
+    CyanLight("cl", R.string.app_icon_cl, "com.multicomix.MainActivityCL"),
 }
 
 object AppIcons {

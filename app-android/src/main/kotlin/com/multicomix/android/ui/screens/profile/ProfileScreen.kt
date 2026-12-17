@@ -448,7 +448,7 @@ private fun AppearanceCard(
     SettingCard(title = stringResource(R.string.profile_appearance)) {
         Text(stringResource(R.string.profile_style), style = MaterialTheme.typography.bodyLarge, color = c.text)
         Text(
-            text = themeStyle.tagline,
+            text = stringResource(themeStyle.taglineRes),
             style = MaterialTheme.typography.labelSmall,
             color = c.textTertiary,
             modifier = Modifier.padding(top = Spacing.xxs),
@@ -565,7 +565,7 @@ private fun AppearanceCard(
         // lite 下 UiOptions 被 JmTheme 强制回默认值（见 Theme.kt），摆出来只会是死开关。
         if (!LiteFeatures.ENABLED) ExpandableOptionRow(
             title = stringResource(R.string.appearance_loading_anim),
-            options = com.multicomix.android.ui.components.LoadingAnim.entries.map { it to it.label },
+            options = com.multicomix.android.ui.components.LoadingAnim.entries.map { it to stringResource(it.labelRes) },
             selected = uiOptions.loadingAnim,
             onSelect = { onUiOptionsChange(uiOptions.copy(loadingAnim = it)) },
             // 不传 summary：组件默认显示"当前选项"（例如「经典（GIF）」）。
@@ -589,7 +589,7 @@ private fun AppearanceCard(
             var appIcon by remember { mutableStateOf(AppIcons.byId(iconPrefs.appIcon)) }
             ExpandableOptionRow(
                 title = stringResource(R.string.appearance_app_icon),
-                options = AppIcon.entries.map { it to it.label },
+                options = AppIcon.entries.map { it to stringResource(it.labelRes) },
                 selected = appIcon,
                 onSelect = {
                     appIcon = it
@@ -613,10 +613,11 @@ private fun AppearanceCard(
         // lite 没有玻璃（材质退化为实心），这一项摆出来只会误导
         if (!LiteFeatures.ENABLED) ExpandableOptionRow(
             title = stringResource(R.string.appearance_glass_quality),
-            options = GlassQuality.entries.map { it to it.label },
+            options = GlassQuality.entries.map { it to stringResource(it.labelRes) },
             selected = uiOptions.glassQuality,
             onSelect = { onUiOptionsChange(uiOptions.copy(glassQuality = it)) },
-            summary = uiOptions.glassQuality.label + " · " + uiOptions.glassQuality.desc.substringBefore(" ——"),
+            summary = stringResource(uiOptions.glassQuality.labelRes) + " · " +
+                stringResource(uiOptions.glassQuality.descRes).substringBefore(" ——"),
         )
 
         OptionSwitch(
@@ -649,7 +650,7 @@ private fun AppearanceCard(
             modifier = Modifier.padding(top = Spacing.lg),
         )
         Text(
-            text = uiOptions.motionStyle.tagline,
+            text = stringResource(uiOptions.motionStyle.taglineRes),
             style = MaterialTheme.typography.labelSmall,
             color = c.textTertiary,
             modifier = Modifier.padding(top = Spacing.xxs),
@@ -657,7 +658,7 @@ private fun AppearanceCard(
         // 动效性格：三个值，改用可展开行（与壁纸来源同一套交互）
         ExpandableOptionRow(
             title = stringResource(R.string.appearance_motion_speed),
-            options = MotionStyle.entries.map { it to it.label },
+            options = MotionStyle.entries.map { it to stringResource(it.labelRes) },
             selected = uiOptions.motionStyle,
             onSelect = { onUiOptionsChange(uiOptions.copy(motionStyle = it)) },
             modifier = Modifier.padding(top = Spacing.sm),
@@ -791,7 +792,7 @@ private fun StyleRow(
                     color = if (selected) c.accent else c.text,
                 )
                 Text(
-                    text = style.tagline,
+                    text = stringResource(style.taglineRes),
                     style = MaterialTheme.typography.labelSmall,
                     color = c.textTertiary,
                     maxLines = 1,
@@ -921,7 +922,7 @@ private fun WallpaperCard() {
         // 来源有七八个选项，平铺成 chips 会挤成两三行；改成可展开的竖向列表（参照 bvds 的两段式展开）。
         com.multicomix.android.ui.components.ExpandableOptionRow(
             title = stringResource(R.string.appearance_wallpaper_source),
-            options = WallpaperMode.entries.map { it to it.label },
+            options = WallpaperMode.entries.map { it to stringResource(it.labelRes) },
             selected = wall.mode,
             onSelect = { mode ->
                 // 选「跟随手机壁纸」时先要权限：没有权限时 getDrawable 是**静默返回 null** 的，
@@ -940,7 +941,7 @@ private fun WallpaperCard() {
         )
 
         Text(
-            text = wall.mode.desc,
+            text = stringResource(wall.mode.descRes),
             style = MaterialTheme.typography.labelSmall,
             color = c.textTertiary,
             modifier = Modifier.padding(top = Spacing.sm),

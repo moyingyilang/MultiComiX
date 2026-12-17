@@ -1,5 +1,7 @@
 package com.multicomix.android.ui.theme
 
+import androidx.annotation.StringRes
+import com.multicomix.android.R
 import com.multicomix.android.LiteFeatures
 import androidx.compose.animation.core.Easing
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -27,30 +29,30 @@ import androidx.compose.ui.unit.sp
  * 默认是 [WindowGlass]：那是本应用原来的样子（博客的 Fluent × MIUI 玻璃），
  * 升级不该把老用户的界面换掉。
  */
-enum class ThemeStyle(val label: String, val tagline: String) {
+enum class ThemeStyle(val label: String, @StringRes val taglineRes: Int) {
     WindowGlass(
         label = "WindowGlass",
-        tagline = "Windows 11 窗口玻璃：8dp 圆角 + 发丝描边 + Acrylic 颗粒",
+        taglineRes = R.string.style_glass_tag,
     ),
     Translucent(
         label = "Translucent",
-        tagline = "Windhawk 透明系：表面更透、强调色薄染，壁纸透得最明显",
+        taglineRes = R.string.mc_style_translucent_tag,
     ),
     FlatBlur(
         label = "FlatBlur",
-        tagline = "平面化 + 高斯模糊：无描边、无颗粒、无高光，只留一层模糊的底",
+        taglineRes = R.string.style_flat_tag,
     ),
     Miuix(
         label = "Miuix",
-        tagline = "HyperOS：大圆角实心卡片、无描边、弹性按压",
+        taglineRes = R.string.style_miuix_tag,
     ),
     Material(
         label = "Material",
-        tagline = "Material You 3：按 M3 颜色角色分层，开动态取色就跟系统壁纸走",
+        taglineRes = R.string.style_material_tag,
     ),
     Endfield(
         label = "Endfield UI",
-        tagline = "工业科幻：硬朗小圆角、警示橙强调色与仪表式层级",
+        taglineRes = R.string.mc_style_endfield_tag,
     ),
     ;
 
@@ -155,18 +157,21 @@ data class TypeScale(
  *   出现用 `OutCubic`、消失用 `InCubic`，时长取 Kirigami 的 long/veryLong（200/400ms）。
  *   表现出来是起步快、收尾长、位移更柔，不像原来那样「啪」地换掉。
  */
-enum class MotionStyle(val label: String, val tagline: String) {
+enum class MotionStyle(
+    @StringRes val labelRes: Int,
+    @StringRes val taglineRes: Int,
+) {
     Standard(
-        label = "标准",
-        tagline = "短促直接：切换干脆、位移很小",
+        labelRes = R.string.mc_motion_standard,
+        taglineRes = R.string.mc_motion_standard_desc,
     ),
     Plasma(
-        label = "Plasma",
-        tagline = "仿 KDE Plasma：出慢入快、时长更长、位移更柔",
+        labelRes = R.string.mc_motion_plasma,
+        taglineRes = R.string.mc_motion_plasma_desc,
     ),
     HyperOS(
-        label = "HyperOS",
-        tagline = "小米 HyperOS 的节奏：转场更长、收尾更缓，前后层次最明显",
+        labelRes = R.string.mc_motion_hyperos,
+        taglineRes = R.string.mc_motion_hyperos_desc,
     ),
     ;
 

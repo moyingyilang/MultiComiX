@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -180,7 +181,7 @@ private fun App() {
     }
     var sourceId by remember { mutableStateOf(initialSourceId) }
     var screen by remember { mutableStateOf<Screen>(Screen.Search) }
-    var status by remember { mutableStateOf("选择源并输入关键词后点搜索；Pica 需先登录") }
+    var status by remember { mutableStateOf(context.getString(R.string.mc_status_select_source)) }
     var navOpen by remember { mutableStateOf(false) }
     var requestedTab by remember { mutableStateOf<SearchTab?>(null) }
     var loginValues by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -207,7 +208,10 @@ private fun App() {
         requestedTab = null
         loginValues = emptyMap()
         loginStatus = ""
-        status = "已切换到 ${sessions.firstOrNull { it.info.id == id }?.info?.displayName ?: id}"
+        status = context.getString(
+            R.string.mc_status_source_switched,
+            sessions.firstOrNull { it.info.id == id }?.info?.displayName ?: id,
+        )
     }
 
     LaunchedEffect(sourceId) {
@@ -237,13 +241,13 @@ private fun App() {
             content = content,
             onBlockWork = {
                 app.blockStore.addWork(libraryKey(content.sourceId, content.id))
-                Notices.success("已屏蔽本作")
+                Notices.success(context.getString(R.string.mc_notice_block_work))
                 comicActionContent = null
             },
             onBlockAuthor = {
                 val author = content.creators.firstOrNull().orEmpty().substringBefore(',').trim()
                 if (author.isNotEmpty()) app.blockStore.addWord(author)
-                Notices.success("已屏蔽作者：$author")
+                Notices.success(context.getString(R.string.mc_notice_block_author, author))
                 comicActionContent = null
             },
             onDismiss = { comicActionContent = null },
@@ -256,13 +260,15 @@ private fun App() {
                 title = "MultiComiX",
                 subtitle = info.displayName,
                 actions = {
-                    Button(onClick = { navOpen = !navOpen }) { Text(if (navOpen) "关闭侧栏" else "菜单") }
+                    Button(onClick = { navOpen = !navOpen }) {
+                        Text(stringResource(if (navOpen) R.string.mc_nav_close else R.string.mc_nav_menu))
+                    }
                     Button(onClick = {
                         if (sessions.isEmpty()) return@Button
                         val index = sessions.indexOfFirst { it.info.id == sourceId }
                         val next = sessions[(index + 1) % sessions.size]
                         switchSource(next.info.id)
-                    }) { Text("切换源") }
+                    }) { Text(stringResource(R.string.mc_action_switch_source)) }
                 },
             )
         },
@@ -278,7 +284,7 @@ private fun App() {
                     } else {
                         "reading"
                     },
-                    loginLabel = loginStatus.ifBlank { "未登录（点击登录）" },
+                    loginLabel = loginStatus.ifBlank { stringResource(R.string.mc_login_not_logged) },
                     onSelectSource = { id -> switchSource(id); navOpen = false },
                     onNavigate = { route ->
                         when (route) {
@@ -291,12 +297,12 @@ private fun App() {
                                 screen = Screen.Search
                             }
                             "settings", "about" -> status = if (route == "about") {
-                                "MultiComiX 0.2.0-preview · 界面搬迁自 JMNeXt（AGPL-3.0）"
+                                context.getString(R.string.mc_about_status, BuildConfig.VERSION_NAME)
                             } else {
-                                "默认图源：${info.displayName}（重启后保留）；图片质量与预取窗口尚未开放设置"
+                                context.getString(R.string.mc_settings_status, info.displayName)
                             }
-                            "history" -> status = "该源不支持历史"
-                            "follow" -> status = "该源不支持追更"
+                            "history" -> status = context.getString(R.string.mc_source_no_history)
+                            "follow" -> status = context.getString(R.string.mc_source_no_follow)
                         }
                         when (route) {
                             "about" -> screen = Screen.About
@@ -333,7 +339,7 @@ private fun App() {
                             },
                             onLogin = {
                                 busy = true
-                                loginStatus = "登录中…"
+                                loginStatus = context.getString(R.string.mc_login_in_progress)
                                 val target = current
                                 scope.launch {
                                     target.login(loginValues).fold(
@@ -343,7 +349,7 @@ private fun App() {
                                             if (saved.isNotBlank()) {
                                                 prefs.edit().putString("user_${target.info.id}", saved).apply()
                                             }
-                                            loginStatus = "登录成功"
+                                            loginStatus = context.getString(R.string.mc_login_success)
                                             loginValues = loginValues.mapValues { (key, value) ->
                                                 if (target.info.credentialFields
                                                         .firstOrNull { it.key == key }?.secret == true
@@ -354,7 +360,9 @@ private fun App() {
                                                 }
                                             }
                                         },
-                                        onFailure = { loginStatus = "登录失败：${it.message}" },
+                                        onFailure = {
+                                            loginStatus = context.getString(R.string.mc_login_failed, it.message.orEmpty())
+                                        },
                                     )
                                     busy = false
                                 }
@@ -362,13 +370,13 @@ private fun App() {
                             onLogout = {
                                 scope.launch {
                                     current.logout()
-                                    loginStatus = "已登出"
+                                    loginStatus = context.getString(R.string.mc_logged_out)
                                 }
                             },
                         )
                     },
                     onOpen = { comic ->
-                        openDetail(comic, current, scope, { status = it }) { screen = it }
+                        openDetail(context, comic, current, scope, { status = it }) { screen = it }
                     },
                     onLongClick = { comicActions.show(it) },
                 )
@@ -406,6 +414,7 @@ private fun App() {
 
 /** 打开详情并把结果交给调用方（失败时写状态，不静默）。 */
 private fun openDetail(
+    context: Context,
     comic: UiContent,
     source: UiSourceSession,
     scope: CoroutineScope,
@@ -415,7 +424,7 @@ private fun openDetail(
     scope.launch {
         source.detail(comic.id).fold(
             onSuccess = { detail -> onOk(Screen.Detail(detail)) },
-            onFailure = { onStatus("详情失败：${it.message}") },
+            onFailure = { onStatus(context.getString(R.string.mc_detail_failed, it.message.orEmpty())) },
         )
     }
 }

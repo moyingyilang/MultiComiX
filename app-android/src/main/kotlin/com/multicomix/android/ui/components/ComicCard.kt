@@ -12,9 +12,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.multicomix.android.R
 import com.multicomix.android.ui.theme.jmShape
 import com.multicomix.uicore.model.UiContent
 
@@ -48,7 +50,7 @@ fun ComicCard(
                 .clip(jmShape(12.dp)),
         )
         Text(
-            text = comic.title.ifBlank { "(无标题)" },
+            text = comic.title.ifBlank { stringResource(R.string.mc_untitled) },
             style = MaterialTheme.typography.titleSmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

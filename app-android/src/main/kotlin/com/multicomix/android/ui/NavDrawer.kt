@@ -14,8 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.multicomix.android.R
 import com.multicomix.android.ui.components.GlassSurface
 import com.multicomix.uicore.model.UiCapability
 import com.multicomix.uicore.model.UiSourceInfo
@@ -45,20 +47,20 @@ fun GlassSideNav(
     GlassSurface(modifier = modifier.width(268.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             // 图源切换（列表与显示名来自源信息）
-            Text("图源", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.mc_nav_sources), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             sources.forEach { info ->
                 val active = info.id == currentSourceId
                 NavRow(
                     label = info.displayName,
                     active = active,
-                    trailing = if (active) "当前" else null,
+                    trailing = if (active) stringResource(R.string.profile_current) else null,
                     onClick = { onSelectSource(info.id) },
                 )
             }
 
             // 登录状态
             Text(
-                "登录",
+                stringResource(R.string.auth_login),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 10.dp),
@@ -67,14 +69,14 @@ fun GlassSideNav(
 
             // 内容入口
             Text(
-                "内容",
+                stringResource(R.string.mc_nav_content),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 10.dp),
             )
             content.forEach { entry ->
                 NavRow(
-                    label = entry.label,
+                    label = uiNavLabel(entry),
                     active = entry.route == currentRoute,
                     trailing = null,
                     onClick = { onNavigate(entry.route) },
@@ -83,17 +85,17 @@ fun GlassSideNav(
 
             // 设置与关于
             Text(
-                "其它",
+                stringResource(R.string.mc_nav_other),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 10.dp),
             )
             listOf(
-                "设置" to "settings",
-                "下载" to "downloads",
-                "内容屏蔽" to "block",
-                "WebDAV 同步" to "webdav",
-                "关于" to "about",
+                stringResource(R.string.mc_nav_settings) to "settings",
+                stringResource(R.string.nav_downloads) to "downloads",
+                stringResource(R.string.profile_block_title) to "block",
+                stringResource(R.string.webdav_title) to "webdav",
+                stringResource(R.string.about_entry) to "about",
             ).forEach { (label, route) ->
                 NavRow(
                     label = label,
@@ -104,7 +106,7 @@ fun GlassSideNav(
             }
 
             Text(
-                "源不支持的能力不会出现在上面（与站点侧栏的剪空一致）",
+                stringResource(R.string.mc_nav_capability_note),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),

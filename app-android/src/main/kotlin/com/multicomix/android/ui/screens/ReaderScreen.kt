@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.multicomix.android.ui.components.ErrorBox
 import com.multicomix.android.ui.components.GlassSurface
@@ -33,6 +34,7 @@ import com.multicomix.android.ui.media.ImageMediaPlayer
 import com.multicomix.android.data.PageSampler
 import com.multicomix.android.data.SelfTuner
 import com.multicomix.android.MultiComiXApp
+import com.multicomix.android.R
 import com.multicomix.android.ui.comicRenderFilter
 import com.multicomix.jm.data.prefs.ComicRenderMode
 import com.multicomix.uicore.bridge.UiReader
@@ -104,13 +106,23 @@ fun ReaderRoute(
     // 控制条包进 JMNeXt 的玻璃容器（GlassSurface），与顶栏质感一致
     GlassSurface(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onBack) { Text("返回") }
-            Button(enabled = index > 0, onClick = { go(-1) }) { Text("上一页") }
-            Button(enabled = index < pages.size - 1, onClick = { go(1) }) { Text("下一页") }
+            Button(onClick = onBack) { Text(stringResource(R.string.reader_back)) }
+            Button(enabled = index > 0, onClick = { go(-1) }) {
+                Text(stringResource(R.string.reader_pick_prev))
+            }
+            Button(enabled = index < pages.size - 1, onClick = { go(1) }) {
+                Text(stringResource(R.string.reader_pick_next))
+            }
         }
     }
     Text(
-        "${index + 1} / ${pages.size}　预取 ${effectivePreset.prefetchBefore}/${effectivePreset.prefetchAfter}　左右滑动可翻页",
+        stringResource(
+            R.string.mc_reader_page_status,
+            index + 1,
+            pages.size,
+            effectivePreset.prefetchBefore,
+            effectivePreset.prefetchAfter,
+        ),
         style = MaterialTheme.typography.labelSmall,
     )
 
@@ -122,12 +134,12 @@ fun ReaderRoute(
             reader.media(page, preset.imageQuality).fold(
                 onSuccess = { media ->
                     if (media.kind != UiMediaKind.IMAGE) {
-                        imageError = "暂不支持该媒体类型：${media.kind}"
+                        imageError = context.getString(R.string.mc_reader_unsupported_media, media.kind.name)
                     } else {
                         val cacheKey = "${chapter.id}#${media.url}"
                         val loaded = ImageMediaPlayer.loadDetailed(media, cacheKey = cacheKey)
                         if (loaded == null) {
-                            imageError = "图片下载或解码失败"
+                            imageError = context.getString(R.string.mc_reader_image_failed)
                         } else {
                             bitmap = loaded.bitmap
                             PageSampler.onImageReady(
@@ -141,11 +153,13 @@ fun ReaderRoute(
                         }
                     }
                 },
-                onFailure = { imageError = "取图失败：${it.message}" },
+                onFailure = {
+                    imageError = context.getString(R.string.mc_reader_media_failed, it.message.orEmpty())
+                },
             )
         }
     } else {
-        imageError = "页不存在"
+        imageError = context.getString(R.string.mc_reader_page_missing)
     }
 
     when {
@@ -153,7 +167,7 @@ fun ReaderRoute(
         bitmap == null -> LoadingBox(Modifier.padding(top = 12.dp))
         else -> Image(
             bitmap = bitmap!!,
-            contentDescription = "第 ${index + 1} 页",
+            contentDescription = stringResource(R.string.reader_page_fmt, index + 1),
             colorFilter = comicRenderFilter(renderMode),
             modifier = Modifier
                 .fillMaxWidth()

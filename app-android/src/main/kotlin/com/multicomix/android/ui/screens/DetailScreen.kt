@@ -22,16 +22,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.multicomix.android.R
+import com.multicomix.android.ui.capabilityHintText
 import com.multicomix.uicore.bridge.UiReader
 import com.multicomix.uicore.bridge.UiSourceSession
 import com.multicomix.uicore.model.UiCapability
 import com.multicomix.uicore.model.UiContent
 import com.multicomix.uicore.model.UiDetail
 import com.multicomix.uicore.model.UiUnit
-import com.multicomix.uicore.preset.capabilityHint
 import kotlinx.coroutines.launch
 
 /**
@@ -51,20 +54,21 @@ fun DetailRoute(
     onStatus: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var busy by remember { mutableStateOf(false) }
     val comic = detail.content
     val chapters = detail.units
 
     fun open(chapter: UiUnit) {
         busy = true
-        onStatus("载入页列表…")
+        onStatus(context.getString(R.string.mc_detail_loading_pages))
         scope.launch {
             source.openReader(chapter.id).fold(
                 onSuccess = { reader ->
-                    onStatus("共 ${reader.pages.size} 页")
+                    onStatus(context.getString(R.string.mc_detail_pages_count, reader.pages.size))
                     onOpenReader(comic, chapter, reader)
                 },
-                onFailure = { onStatus("页列表失败：${it.message}") },
+                onFailure = { onStatus(context.getString(R.string.mc_detail_pages_failed, it.message.orEmpty())) },
             )
             busy = false
         }
@@ -72,7 +76,7 @@ fun DetailRoute(
 
     Column(Modifier.fillMaxSize()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onBack) { Text("返回") }
+            Button(onClick = onBack) { Text(stringResource(R.string.detail_back)) }
             if (source.info.capabilities.contains(UiCapability.FAVORITE_WRITE)) {
                 Button(
                     enabled = !busy,
@@ -80,18 +84,24 @@ fun DetailRoute(
                         busy = true
                         scope.launch {
                             source.toggleFavorite(comic.id).fold(
-                                onSuccess = { onStatus("已更新收藏") },
-                                onFailure = { onStatus("收藏失败：${it.message}") },
+                                onSuccess = { onStatus(context.getString(R.string.mc_favorite_updated)) },
+                                onFailure = {
+                                    onStatus(context.getString(R.string.mc_favorite_failed, it.message.orEmpty()))
+                                },
                             )
                             busy = false
                         }
                     },
-                ) { Text("收藏/取消") }
+                ) { Text(stringResource(R.string.mc_favorite_toggle)) }
             }
             if (chapters.isNotEmpty()) {
-                Button(enabled = !busy, onClick = { open(chapters.first()) }) { Text("从头开始") }
+                Button(enabled = !busy, onClick = { open(chapters.first()) }) {
+                    Text(stringResource(R.string.mc_start_from_beginning))
+                }
                 chapters.firstOrNull { it.id == lastChapterId }?.let { last ->
-                    Button(enabled = !busy, onClick = { open(last) }) { Text("继续阅读") }
+                    Button(enabled = !busy, onClick = { open(last) }) {
+                        Text(stringResource(R.string.mc_continue_reading))
+                    }
                 }
             }
         }
@@ -107,7 +117,7 @@ fun DetailRoute(
                     )
                 }
                 Text(
-                    comic.title.ifBlank { "(无标题)" },
+                    comic.title.ifBlank { stringResource(R.string.mc_untitled) },
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium,
                 )
@@ -121,8 +131,11 @@ fun DetailRoute(
                     Text(tags.joinToString("　"), style = MaterialTheme.typography.bodySmall)
                 }
                 // 该源缺什么能力就写出来（目标要求"按能力显隐，或明确提示该源不支持"）
-                Text("章节数：${chapters.size}", style = MaterialTheme.typography.labelSmall)
-                capabilityHint(source.info.capabilities).takeIf { it.isNotEmpty() }?.let {
+                Text(
+                    stringResource(R.string.mc_detail_chapters_count, chapters.size),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                capabilityHintText(source.info.capabilities).takeIf { it.isNotEmpty() }?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 }
                 if (busy) CircularProgressIndicator(Modifier.padding(vertical = 6.dp))
@@ -130,7 +143,7 @@ fun DetailRoute(
             }
 
             if (chapters.isEmpty()) {
-                item(key = "no-chapter") { Text("这个源没有给出章节") }
+                item(key = "no-chapter") { Text(stringResource(R.string.mc_no_chapters)) }
             } else {
                 items(chapters, key = { it.id }) { chapter ->
                     Column(

@@ -1,5 +1,6 @@
 package com.multicomix.android.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,8 +25,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.multicomix.android.R
 import com.multicomix.android.ui.SearchHistory
+import com.multicomix.android.ui.capabilityHintText
 import com.multicomix.android.ui.components.BottomBarItem
 import com.multicomix.android.ui.components.ErrorBox
 import com.multicomix.android.ui.components.FloatingBottomBar
@@ -36,14 +41,13 @@ import com.multicomix.uicore.bridge.UiSourceSession
 import com.multicomix.uicore.model.UiCapability
 import com.multicomix.uicore.model.UiContent
 import com.multicomix.uicore.model.UiSection
-import com.multicomix.uicore.preset.capabilityHint
 import kotlinx.coroutines.launch
 
 /** 底部导航的三个页签（对应源的三类列表）。 */
-enum class SearchTab(val label: String) {
-    Home("首页"),
-    Search("搜索"),
-    Favorites("收藏"),
+enum class SearchTab(@StringRes val labelRes: Int) {
+    Home(R.string.mc_cap_home),
+    Search(R.string.mc_cap_search),
+    Favorites(R.string.mc_cap_favorites),
 }
 
 /**
@@ -65,10 +69,11 @@ fun SearchRoute(
     onRecentsChanged: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var tab by remember { mutableStateOf(SearchTab.Home) }
     var query by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("正在载入首页…") }
+    var status by remember { mutableStateOf(context.getString(R.string.mc_search_loading_home)) }
     var sections by remember { mutableStateOf<List<UiSection>>(emptyList()) }
     var results by remember { mutableStateOf<List<UiContent>>(emptyList()) }
     var failed by remember { mutableStateOf(false) }
@@ -84,7 +89,7 @@ fun SearchRoute(
     fun loadHome() {
         busy = true
         failed = false
-        status = "首页…"
+        status = context.getString(R.string.mc_search_loading_home_short)
         scope.launch {
             try {
                 source.home().fold(
@@ -93,11 +98,15 @@ fun SearchRoute(
                         results = secs.flatMap { it.items }
                         page = 1
                         hasMore = false
-                        status = "首页 ${results.size} 条（${secs.size} 个分区）"
+                        status = context.getString(
+                            R.string.mc_search_home_count,
+                            results.size,
+                            secs.size,
+                        )
                     },
                     onFailure = {
                         failed = true
-                        status = "首页失败：${it.message}"
+                        status = context.getString(R.string.mc_search_home_failed, it.message.orEmpty())
                     },
                 )
             } finally {
@@ -109,7 +118,7 @@ fun SearchRoute(
     fun loadFavorites() {
         busy = true
         failed = false
-        status = "收藏…"
+        status = context.getString(R.string.mc_search_loading_favorites)
         scope.launch {
             try {
                 source.favorites(1).fold(
@@ -118,11 +127,11 @@ fun SearchRoute(
                         results = paged.items
                         page = paged.page
                         hasMore = paged.hasMore
-                        status = "收藏 ${results.size} 条"
+                        status = context.getString(R.string.mc_search_favorites_count, results.size)
                     },
                     onFailure = {
                         failed = true
-                        status = "收藏失败：${it.message}"
+                        status = context.getString(R.string.mc_search_favorites_failed, it.message.orEmpty())
                     },
                 )
             } finally {
@@ -135,7 +144,9 @@ fun SearchRoute(
         val q = query
         busy = true
         failed = false
-        status = if (append) "更多…" else "搜索…"
+        status = context.getString(
+            if (append) R.string.mc_search_loading_more else R.string.mc_search_loading_search,
+        )
         scope.launch {
             try {
                 source.search(q, pageNo).fold(
@@ -144,11 +155,11 @@ fun SearchRoute(
                         results = if (paged.page <= 1) paged.items else results + paged.items
                         page = paged.page
                         hasMore = paged.hasMore
-                        status = "搜索 ${results.size} 条（第 ${paged.page} 页）"
+                        status = context.getString(R.string.mc_search_count, results.size, paged.page)
                     },
                     onFailure = {
                         failed = true
-                        status = "搜索失败：${it.message}"
+                        status = context.getString(R.string.mc_search_failed, it.message.orEmpty())
                     },
                 )
             } finally {
@@ -165,9 +176,17 @@ fun SearchRoute(
         hasMore = false
         failed = false
         when (tab) {
-            SearchTab.Home -> if (caps.contains(UiCapability.HOME)) loadHome() else status = "该源不支持首页"
-            SearchTab.Favorites -> if (caps.contains(UiCapability.FAVORITES)) loadFavorites() else status = "该源不支持收藏"
-            SearchTab.Search -> status = "输入关键词后搜索"
+            SearchTab.Home -> if (caps.contains(UiCapability.HOME)) {
+                loadHome()
+            } else {
+                status = context.getString(R.string.mc_source_no_home)
+            }
+            SearchTab.Favorites -> if (caps.contains(UiCapability.FAVORITES)) {
+                loadFavorites()
+            } else {
+                status = context.getString(R.string.mc_source_no_favorites)
+            }
+            SearchTab.Search -> status = context.getString(R.string.mc_search_enter_keyword)
         }
     }
 
@@ -178,13 +197,13 @@ fun SearchRoute(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("关键词") },
+                label = { Text(stringResource(R.string.mc_search_keyword)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             recents.take(5).takeIf { it.isNotEmpty() }?.let { words ->
                 Text(
-                    "最近搜索（点一下填入）：" + words.joinToString(" · "),
+                    stringResource(R.string.mc_search_recent_inline) + words.joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.clickable { query = words.first() }.padding(top = 4.dp),
                 )
@@ -197,9 +216,11 @@ fun SearchRoute(
                         onRecentsChanged()
                         loadSearch(1, append = false)
                     },
-                ) { Text("搜索") }
+                ) { Text(stringResource(R.string.search_title)) }
                 if (recents.isNotEmpty()) {
-                    Button(onClick = { history.clear(); recents = emptyList(); onRecentsChanged() }) { Text("清历史") }
+                    Button(onClick = { history.clear(); recents = emptyList(); onRecentsChanged() }) {
+                        Text(stringResource(R.string.mc_search_clear_history))
+                    }
                 }
             }
         }
@@ -210,16 +231,22 @@ fun SearchRoute(
         } else {
             Text(status, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
         }
-        capabilityHint(caps).takeIf { it.isNotEmpty() }?.let {
+        capabilityHintText(caps).takeIf { it.isNotEmpty() }?.let {
             Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
         }
 
         Box(Modifier.weight(1f)) {
             when {
                 !caps.contains(tab.capability()) && tab != SearchTab.Search ->
-                    MessageState(title = "该源不支持${tab.label}", description = "换一个页签，或换一个图源")
+                    MessageState(
+                        title = stringResource(R.string.mc_source_unsupported_tab, stringResource(tab.labelRes)),
+                        description = stringResource(R.string.mc_search_switch_tab_or_source),
+                    )
                 results.isEmpty() && sections.isEmpty() && !busy && tab == SearchTab.Search ->
-                    MessageState(title = "还没有内容", description = "换个关键词试试")
+                    MessageState(
+                        title = stringResource(R.string.mc_empty_content),
+                        description = stringResource(R.string.mc_search_try_other),
+                    )
                 else -> ComicResults(
                     sections = sections,
                     results = results,
@@ -239,9 +266,9 @@ fun SearchRoute(
 
         FloatingBottomBar(
             items = listOf(
-                BottomBarItem(SearchTab.Home.label, Icons.Filled.Home),
-                BottomBarItem(SearchTab.Search.label, Icons.Filled.Search),
-                BottomBarItem(SearchTab.Favorites.label, Icons.Filled.Favorite),
+                BottomBarItem(stringResource(R.string.mc_cap_home), Icons.Filled.Home),
+                BottomBarItem(stringResource(R.string.mc_cap_search), Icons.Filled.Search),
+                BottomBarItem(stringResource(R.string.mc_cap_favorites), Icons.Filled.Favorite),
             ),
             selectedIndex = tab.ordinal,
             onSelect = { tab = SearchTab.entries[it] },

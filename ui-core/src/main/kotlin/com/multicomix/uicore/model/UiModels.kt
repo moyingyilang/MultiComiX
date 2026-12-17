@@ -1,17 +1,17 @@
 package com.multicomix.uicore.model
 
 /** UI 层自己的能力定义；由中转层从源的 Capability 映射而来。 */
-enum class UiCapability(val label: String) {
-    LOGIN("登录"),
-    SEARCH("搜索"),
-    FAVORITES("收藏"),
-    HISTORY("历史"),
-    HOME("首页"),
-    DOWNLOAD("下载"),
-    FAVORITE_WRITE("收藏写入"),
-    FOLLOW("追更"),
-    LYRICS("歌词"),
-    COMMENTS("评论"),
+enum class UiCapability(val labelKey: String) {
+    LOGIN("mc_cap_login"),
+    SEARCH("mc_cap_search"),
+    FAVORITES("mc_cap_favorites"),
+    HISTORY("mc_cap_history"),
+    HOME("mc_cap_home"),
+    DOWNLOAD("mc_cap_download"),
+    FAVORITE_WRITE("mc_cap_favorite_write"),
+    FOLLOW("mc_cap_follow"),
+    LYRICS("mc_cap_lyrics"),
+    COMMENTS("mc_cap_comments"),
 }
 
 enum class UiContentKind { COMIC, NOVEL, MUSIC, VIDEO, OTHER }
