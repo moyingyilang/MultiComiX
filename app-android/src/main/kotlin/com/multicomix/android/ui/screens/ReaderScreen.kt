@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.multicomix.android.ui.components.ErrorBox
 import com.multicomix.android.ui.components.GlassSurface
@@ -28,6 +29,9 @@ import com.multicomix.android.ui.components.LoadingBox
 import com.multicomix.android.ui.media.ImageMediaPlayer
 import com.multicomix.android.data.PageSampler
 import com.multicomix.android.data.SelfTuner
+import com.multicomix.android.MultiComiXApp
+import com.multicomix.android.ui.comicRenderFilter
+import com.multicomix.jm.data.prefs.ComicRenderMode
 import com.multicomix.uicore.bridge.UiReader
 import com.multicomix.uicore.bridge.UiSourceSession
 import com.multicomix.uicore.model.UiUnit
@@ -55,6 +59,9 @@ fun ReaderRoute(
     onStatus: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val renderMode = (context.applicationContext as? MultiComiXApp)?.appPrefs?.comicRenderMode
+        ?: ComicRenderMode.Color
     val pages = reader.pages
     // 基准预取窗口来自预设；自学习调参器按比例缩放（默认深度 6 时完全不变）。
     val effectivePreset = preset.copy(
@@ -142,6 +149,7 @@ fun ReaderRoute(
         else -> Image(
             bitmap = bitmap!!,
             contentDescription = "第 ${index + 1} 页",
+            colorFilter = comicRenderFilter(renderMode),
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
