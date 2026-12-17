@@ -29,7 +29,7 @@ data class WallpaperSnapshot(
 interface WallpaperService {
     fun currentState(): WallpaperSnapshot
 
-    suspend fun next(force: Boolean): Result<WallpaperSnapshot>
+    suspend fun next(force: Boolean = false): Result<WallpaperSnapshot>
 
     fun setKind(kind: WallpaperKind)
 

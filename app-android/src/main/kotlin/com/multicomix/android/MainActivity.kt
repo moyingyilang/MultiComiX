@@ -14,6 +14,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -24,12 +25,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.multicomix.android.data.ReadProgressStore
 import com.multicomix.android.data.StartupUpdateCheck
+import com.multicomix.android.data.sync.AutoSyncRunner
 import com.multicomix.android.data.prefs.SharedPrefsKeyValueStore
+import com.multicomix.android.data.wallpaper.WallpaperMode
+import com.multicomix.android.data.wallpaper.WallpaperState
 import com.multicomix.android.sources.AppSources
 import com.multicomix.android.ui.GlassSideNav
+import com.multicomix.android.ui.DevVerificationWarning
+import com.multicomix.android.ui.DevVerificationWarningDialog
+import com.multicomix.android.ui.LocalRepository
+import com.multicomix.android.ui.LocalTagBlocker
+import com.multicomix.android.ui.LocalTagDisplay
 import com.multicomix.android.ui.LocalUiOptions
+import com.multicomix.android.ui.LocalWallpaper
+import com.multicomix.android.ui.LocalWallpaperStore
 import com.multicomix.android.ui.NoticeHost
 import com.multicomix.android.ui.UiOptions
 import com.multicomix.android.ui.SearchHistory
@@ -50,6 +65,7 @@ import com.multicomix.uicore.model.UiContent
 import com.multicomix.uicore.model.UiDetail
 import com.multicomix.uicore.model.UiUnit
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -90,14 +106,52 @@ private fun App() {
     }
     val sessions = remember { AppSources.create(context) }
     val presets = remember { AppSources.presets() }
-    val app = context.applicationContext as? MultiComiXApp
-    val uiOptions = remember { app?.appPrefs?.uiOptions ?: UiOptions() }
+    val app = context.applicationContext as MultiComiXApp
+    val uiOptions = remember { app.appPrefs.uiOptions }
     val hazeState = rememberGlassState()
     SideEffect { GlassHost.state = hazeState }
+    var showDevWarn by remember {
+        mutableStateOf(DevVerificationWarning.shouldShow(context, BuildConfig.VERSION_CODE))
+    }
+    val tagNamesFlow = remember(app) { app.tagLibrary.names }
+    val tagNames by tagNamesFlow.collectAsStateWithLifecycle()
+    val wallpaperFlow = remember(app) { app.wallpaperStore.state }
+    val wallpaper by wallpaperFlow.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
-        (context.applicationContext as? MultiComiXApp)?.let { app ->
-            runCatching { StartupUpdateCheck.run(app) }
+        runCatching { app.tagLibrary.syncOnLaunch() }
+    }
+
+    val wallScope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, wallpaper.mode) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
+            if (wallpaper.mode == WallpaperMode.SystemWallpaper) {
+                wallScope.launch { app.wallpaperStore.next(force = true) }
+            }
+            wallScope.launch { AutoSyncRunner.maybeRun(app) }
+            wallScope.launch {
+                delay(5_000)
+                runCatching { StartupUpdateCheck.run(app) }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(wallpaper.mode, wallpaper.url == null) {
+        if (wallpaper.mode != WallpaperMode.Off && wallpaper.url.isNullOrBlank()) {
+            app.wallpaperStore.next()
+        }
+    }
+    LaunchedEffect(wallpaper.mode, wallpaper.intervalSeconds) {
+        val seconds = wallpaper.intervalSeconds
+        if (seconds > 0 && wallpaper.mode != WallpaperMode.Off) {
+            while (true) {
+                delay(seconds * 1000L)
+                app.wallpaperStore.next()
+            }
         }
     }
 
@@ -147,6 +201,21 @@ private fun App() {
     }
 
     CompositionLocalProvider(LocalUiOptions provides uiOptions) {
+    CompositionLocalProvider(
+        LocalRepository provides app.repository,
+        LocalTagBlocker provides app.tagBlocker,
+        LocalTagDisplay provides { raw: String -> tagNames.display(raw) },
+        LocalWallpaperStore provides app.wallpaperStore,
+        LocalWallpaper provides if (LiteFeatures.ENABLED) WallpaperState() else wallpaper,
+    ) {
+    if (showDevWarn) {
+        DevVerificationWarningDialog(
+            onDismiss = {
+                DevVerificationWarning.markShown(context, BuildConfig.VERSION_CODE)
+                showDevWarn = false
+            },
+        )
+    }
     Scaffold(
         modifier = Modifier.fillMaxSize().glassSource(hazeState),
         topBar = {
@@ -283,6 +352,7 @@ private fun App() {
                 )
             }
         }
+    }
     }
     }
 }
