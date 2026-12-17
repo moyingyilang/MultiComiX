@@ -19,23 +19,34 @@ import okhttp3.Request
  * 这里负责下载、解码、应用变换与缓存，不认识任何图源，也不读 PageRef.extra。
  */
 object ImageMediaPlayer {
-    private val client = OkHttpClient()
-    private val cache = mutableMapOf<String, ImageBitmap>()
+    /** 一次加载的结果：位图、是否命中内存缓存、本次下载字节数（命中缓存为 0）。 */
+    data class Result(val bitmap: ImageBitmap, val hitCache: Boolean, val bytes: Long)
 
-    suspend fun load(media: UiMedia, cacheKey: String = media.url): ImageBitmap? {
+    private data class CacheEntry(val bitmap: ImageBitmap, val bytes: Long)
+
+    private val client = OkHttpClient()
+    private val cache = mutableMapOf<String, CacheEntry>()
+
+    suspend fun load(media: UiMedia, cacheKey: String = media.url): ImageBitmap? =
+        loadDetailed(media, cacheKey)?.bitmap
+
+    suspend fun loadDetailed(media: UiMedia, cacheKey: String = media.url): Result? {
         if (media.kind != UiMediaKind.IMAGE) return null
-        cache[cacheKey]?.let { return it }
-        val raw = withContext(Dispatchers.IO) {
+        cache[cacheKey]?.let { return Result(it.bitmap, hitCache = true, bytes = 0L) }
+        val downloaded = withContext(Dispatchers.IO) {
             runCatching {
                 val builder = Request.Builder().url(media.url)
                 media.headers.forEach { (name, value) -> builder.header(name, value) }
                 client.newCall(builder.build()).execute().use { response ->
                     if (!response.isSuccessful) return@use null
                     val bytes = response.body?.bytes() ?: return@use null
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@use null
+                    bitmap to bytes.size.toLong()
                 }
             }.getOrNull()
         } ?: return null
+        val raw = downloaded.first
+        val downloadedBytes = downloaded.second
 
         val out = media.transform?.let { transform ->
             runCatching {
@@ -70,8 +81,8 @@ object ImageMediaPlayer {
         } ?: raw
 
         val image = out.asImageBitmap()
-        cache[cacheKey] = image
-        return image
+        cache[cacheKey] = CacheEntry(image, downloadedBytes)
+        return Result(image, hitCache = false, bytes = downloadedBytes)
     }
 
     fun clear() {

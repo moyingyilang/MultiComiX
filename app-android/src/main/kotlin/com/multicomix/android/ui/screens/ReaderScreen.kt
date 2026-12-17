@@ -119,17 +119,16 @@ fun ReaderRoute(
                         imageError = "暂不支持该媒体类型：${media.kind}"
                     } else {
                         val cacheKey = "${chapter.id}#${media.url}"
-                        val hitCache = ImageMediaPlayer.isCached(cacheKey)
-                        val bmp = ImageMediaPlayer.load(media, cacheKey = cacheKey)
-                        if (bmp == null) {
+                        val loaded = ImageMediaPlayer.loadDetailed(media, cacheKey = cacheKey)
+                        if (loaded == null) {
                             imageError = "图片下载或解码失败"
                         } else {
-                            bitmap = bmp
+                            bitmap = loaded.bitmap
                             PageSampler.onImageReady(
                                 key = pageKey ?: "",
                                 now = System.currentTimeMillis(),
-                                hitCache = hitCache,
-                                bytes = null,
+                                hitCache = loaded.hitCache,
+                                bytes = loaded.bytes,
                             )
                             onStatus("${index + 1}/${pages.size}")
                             prefetch(scope, reader, pages, index, chapter.id, effectivePreset)
