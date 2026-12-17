@@ -12,6 +12,8 @@ import com.multicomix.core.content.MediaOptions
 import com.multicomix.core.content.MediaRef
 import com.multicomix.core.content.MediaRequest
 import com.multicomix.core.model.ImageTransform
+import com.multicomix.core.model.BandedImageTransform
+import com.multicomix.core.model.ImageBand
 import com.multicomix.core.model.Paged
 import com.multicomix.core.source.Capability
 import com.multicomix.core.source.CredentialField
@@ -128,12 +130,15 @@ class JmSource(private val repo: JmRepository) : ComicSource {
             ?: throw SourceError.Parse("MediaRef 缺少 url（是否用了别的源产生的 MediaRef？）")
         val aid = ref.extra["aid"]?.toIntOrNull()
         val scrambleId = ref.extra["scrambleId"]?.toIntOrNull()
-        val transform = if (aid != null && scrambleId != null && repo.needsUnscramble(url, aid, scrambleId)) {
+        val transform: ImageTransform? = if (aid != null && scrambleId != null && repo.needsUnscramble(url, aid, scrambleId)) {
             // JMNeXt 传的是 image.fileNameStem（文件名去扩展名，如 "00001"）：
             // 每一页的切片方式由 md5(aid + 该字符串) 决定，用 aid 当 seed 会还原失败。
             val seed = url.substringAfterLast('/').substringBeforeLast('.')
-            ImageTransform { pixels, width, height ->
-                ImageUnscramble.unscramble(pixels, width, height, aid, seed)
+            object : BandedImageTransform {
+                override fun bands(width: Int, height: Int): List<ImageBand> =
+                    ImageUnscramble.bandsFor(width, height, aid, seed).map {
+                        ImageBand(it.srcY, it.dstY, it.height)
+                    }
             }
         } else {
             null

@@ -108,6 +108,29 @@ fun interface ImageTransform {
     fun apply(pixels: IntArray, width: Int, height: Int): IntArray
 }
 
+/** 条带搬运：从源图 [srcY] 起搬 [height] 行到目标图 [dstY]。 */
+data class ImageBand(val srcY: Int, val dstY: Int, val height: Int)
+
+/**
+ * 可以按条带流式应用的像素变换（例如 JM 的切片还原）。
+ *
+ * 图像层看到实现时就只需保留「源图 + 目标图 + 一条带的缓冲」，不必像
+ * [ImageTransform.apply] 那样为整页再分配一份像素数组。
+ */
+interface BandedImageTransform : ImageTransform {
+    fun bands(width: Int, height: Int): List<ImageBand>
+
+    override fun apply(pixels: IntArray, width: Int, height: Int): IntArray {
+        val bands = bands(width, height)
+        if (bands.isEmpty()) return pixels
+        val out = IntArray(pixels.size)
+        for (b in bands) {
+            System.arraycopy(pixels, b.srcY * width, out, b.dstY * width, b.height * width)
+        }
+        return out
+    }
+}
+
 enum class ImageQuality { LOW, MEDIUM, HIGH, ORIGINAL }
 
 data class Section(val title: String, val items: List<Comic>)

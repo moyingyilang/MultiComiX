@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.multicomix.uicore.model.UiMedia
 import com.multicomix.uicore.model.UiMediaKind
+import com.multicomix.uicore.model.UiBandedPixelTransform
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -40,10 +41,31 @@ object ImageMediaPlayer {
             runCatching {
                 val width = raw.width
                 val height = raw.height
-                val pixels = IntArray(width * height)
-                raw.getPixels(pixels, 0, width, 0, 0, width, height)
-                val transformed = transform.apply(pixels, width, height)
-                Bitmap.createBitmap(transformed, width, height, Bitmap.Config.ARGB_8888)
+                val banded = transform as? UiBandedPixelTransform
+                if (banded != null) {
+                    val bands = banded.bands(width, height)
+                    if (bands.isEmpty()) {
+                        raw
+                    } else {
+                        // 条带流式：只保留源图 + 目标图 + 一条带的缓冲，避免整页三份 ARGB。
+                        val dst = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                        val maxRows = bands.maxOf { it.height }
+                        val rowBuf = IntArray(width * maxRows)
+                        for (b in bands) {
+                            raw.getPixels(rowBuf, 0, width, 0, b.srcY, width, b.height)
+                            dst.setPixels(rowBuf, 0, width, 0, b.dstY, width, b.height)
+                        }
+                        raw.recycle()
+                        dst
+                    }
+                } else {
+                    val pixels = IntArray(width * height)
+                    raw.getPixels(pixels, 0, width, 0, 0, width, height)
+                    val transformed = transform.apply(pixels, width, height)
+                    val dst = Bitmap.createBitmap(transformed, width, height, Bitmap.Config.ARGB_8888)
+                    raw.recycle()
+                    dst
+                }
             }.getOrDefault(raw)
         } ?: raw
 

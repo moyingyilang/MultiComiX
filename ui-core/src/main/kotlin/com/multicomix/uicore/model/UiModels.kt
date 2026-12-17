@@ -91,6 +91,21 @@ fun interface UiPixelTransform {
     fun apply(pixels: IntArray, width: Int, height: Int): IntArray
 }
 
+/** 可按条带流式执行的 UI 层变换；默认实现与整页变换等价。 */
+interface UiBandedPixelTransform : UiPixelTransform {
+    fun bands(width: Int, height: Int): List<com.multicomix.core.model.ImageBand>
+
+    override fun apply(pixels: IntArray, width: Int, height: Int): IntArray {
+        val bands = bands(width, height)
+        if (bands.isEmpty()) return pixels
+        val out = IntArray(pixels.size)
+        for (b in bands) {
+            System.arraycopy(pixels, b.srcY * width, out, b.dstY * width, b.height * width)
+        }
+        return out
+    }
+}
+
 /**
  * 底层被调用层的最终输入：类型、URL/文本、请求头、变换。
  * 播放器/图片加载器不再认识任何图源。

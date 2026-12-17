@@ -12,6 +12,8 @@ import com.multicomix.core.content.MediaOptions
 import com.multicomix.core.content.MediaRef
 import com.multicomix.core.content.MediaRequest
 import com.multicomix.core.model.Paged
+import com.multicomix.core.model.BandedImageTransform
+import com.multicomix.core.model.ImageBand
 import com.multicomix.core.source.Capability
 import com.multicomix.core.source.CredentialField
 import com.multicomix.core.source.SourceCredential
@@ -26,6 +28,7 @@ import com.multicomix.uicore.model.UiMediaOption
 import com.multicomix.uicore.model.UiPage
 import com.multicomix.uicore.model.UiPaged
 import com.multicomix.uicore.model.UiPixelTransform
+import com.multicomix.uicore.model.UiBandedPixelTransform
 import com.multicomix.uicore.model.UiSection
 import com.multicomix.uicore.model.UiSession
 import com.multicomix.uicore.model.UiSourceInfo
@@ -264,8 +267,15 @@ private fun MediaRequest.toUi(): UiMedia = when (this) {
         url = url,
         headers = headers,
         transform = transform?.let { coreTransform ->
-            UiPixelTransform { pixels, width, height ->
-                coreTransform.apply(pixels, width, height)
+            if (coreTransform is BandedImageTransform) {
+                object : UiBandedPixelTransform {
+                    override fun bands(width: Int, height: Int): List<ImageBand> =
+                        coreTransform.bands(width, height)
+                }
+            } else {
+                UiPixelTransform { pixels, width, height ->
+                    coreTransform.apply(pixels, width, height)
+                }
             }
         },
     )
