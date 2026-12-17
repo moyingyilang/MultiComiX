@@ -4,7 +4,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -95,6 +98,9 @@ fun ReaderRoute(
         if (next != index) index = next
     }
 
+    Box(Modifier.fillMaxSize()) {
+        ReaderBackdrop(Modifier.fillMaxSize())
+        Column(Modifier.fillMaxSize()) {
     // 控制条包进 JMNeXt 的玻璃容器（GlassSurface），与顶栏质感一致
     GlassSurface(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,6 +174,8 @@ fun ReaderRoute(
                 },
             contentScale = ContentScale.Fit,
         )
+    }
+        }
     }
 }
 
