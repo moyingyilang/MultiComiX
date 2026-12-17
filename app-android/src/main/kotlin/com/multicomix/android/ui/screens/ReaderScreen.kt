@@ -26,6 +26,8 @@ import com.multicomix.android.ui.components.ErrorBox
 import com.multicomix.android.ui.components.GlassSurface
 import com.multicomix.android.ui.components.LoadingBox
 import com.multicomix.android.ui.media.ImageMediaPlayer
+import com.multicomix.android.data.PageSampler
+import com.multicomix.android.data.SelfTuner
 import com.multicomix.uicore.bridge.UiReader
 import com.multicomix.uicore.bridge.UiSourceSession
 import com.multicomix.uicore.model.UiUnit
@@ -54,9 +56,32 @@ fun ReaderRoute(
 ) {
     val scope = rememberCoroutineScope()
     val pages = reader.pages
+    // 基准预取窗口来自预设；自学习调参器按比例缩放（默认深度 6 时完全不变）。
+    val effectivePreset = preset.copy(
+        prefetchBefore = scalePrefetch(preset.prefetchBefore),
+        prefetchAfter = scalePrefetch(preset.prefetchAfter),
+    )
     var index by remember(chapter.id) { mutableStateOf(0) }
     var bitmap by remember(chapter.id, index) { mutableStateOf<ImageBitmap?>(null) }
     var imageError by remember(chapter.id, index) { mutableStateOf<String?>(null) }
+    var sampledKey by remember(chapter.id) { mutableStateOf<String?>(null) }
+    val pageKey = pages.getOrNull(index)?.let { "${chapter.id}#${it.index}" }
+
+    LaunchedEffect(chapter.id) {
+        PageSampler.clear()
+        sampledKey = null
+    }
+
+    LaunchedEffect(chapter.id, index) {
+        val prev = sampledKey
+        if (prev != null && prev != pageKey) {
+            PageSampler.settle(prev, System.currentTimeMillis())?.let { SelfTuner.onPage(it) }
+        }
+        if (pageKey != null && pageKey != prev) {
+            PageSampler.onPageEntered(pageKey, System.currentTimeMillis())
+        }
+        sampledKey = pageKey
+    }
 
     fun go(delta: Int) {
         val next = (index + delta).coerceIn(0, (pages.size - 1).coerceAtLeast(0))
@@ -72,7 +97,7 @@ fun ReaderRoute(
         }
     }
     Text(
-        "${index + 1} / ${pages.size}　预取 ${preset.prefetchBefore}/${preset.prefetchAfter}　左右滑动可翻页",
+        "${index + 1} / ${pages.size}　预取 ${effectivePreset.prefetchBefore}/${effectivePreset.prefetchAfter}　左右滑动可翻页",
         style = MaterialTheme.typography.labelSmall,
     )
 
@@ -86,13 +111,21 @@ fun ReaderRoute(
                     if (media.kind != UiMediaKind.IMAGE) {
                         imageError = "暂不支持该媒体类型：${media.kind}"
                     } else {
-                        val bmp = ImageMediaPlayer.load(media, cacheKey = "${chapter.id}#${media.url}")
+                        val cacheKey = "${chapter.id}#${media.url}"
+                        val hitCache = ImageMediaPlayer.isCached(cacheKey)
+                        val bmp = ImageMediaPlayer.load(media, cacheKey = cacheKey)
                         if (bmp == null) {
                             imageError = "图片下载或解码失败"
                         } else {
                             bitmap = bmp
+                            PageSampler.onImageReady(
+                                key = pageKey ?: "",
+                                now = System.currentTimeMillis(),
+                                hitCache = hitCache,
+                                bytes = null,
+                            )
                             onStatus("${index + 1}/${pages.size}")
-                            prefetch(scope, reader, pages, index, chapter.id, preset)
+                            prefetch(scope, reader, pages, index, chapter.id, effectivePreset)
                         }
                     }
                 },
@@ -129,6 +162,12 @@ fun ReaderRoute(
             contentScale = ContentScale.Fit,
         )
     }
+}
+
+/** 默认深度 6 时缩放系数为 1；算法学出别的深度时才改变预取窗口。 */
+private fun scalePrefetch(base: Int): Int {
+    val depth = SelfTuner.prefetchDepth
+    return ((base * depth + 3) / 6).coerceIn(1, 12)
 }
 
 /** 按预设窗口预取相邻页；失败静默（尽力而为，不打断阅读）。 */

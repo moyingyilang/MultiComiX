@@ -55,4 +55,7 @@ object ImageMediaPlayer {
     fun clear() {
         cache.clear()
     }
+
+    /** 该缓存键当前是否已在内存缓存里（供自学习采样判断命中）。 */
+    fun isCached(cacheKey: String): Boolean = cache.containsKey(cacheKey)
 }
