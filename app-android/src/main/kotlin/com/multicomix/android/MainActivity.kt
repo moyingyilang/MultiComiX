@@ -13,7 +13,9 @@ import androidx.compose.material3.Divider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,9 +29,14 @@ import com.multicomix.android.data.StartupUpdateCheck
 import com.multicomix.android.data.prefs.SharedPrefsKeyValueStore
 import com.multicomix.android.sources.AppSources
 import com.multicomix.android.ui.GlassSideNav
+import com.multicomix.android.ui.LocalUiOptions
 import com.multicomix.android.ui.NoticeHost
+import com.multicomix.android.ui.UiOptions
 import com.multicomix.android.ui.SearchHistory
 import com.multicomix.android.ui.components.GlassTopBar
+import com.multicomix.android.ui.components.GlassHost
+import com.multicomix.android.ui.components.glassSource
+import com.multicomix.android.ui.components.rememberGlassState
 import com.multicomix.android.ui.components.ambientBase
 import com.multicomix.android.ui.screens.DetailRoute
 import com.multicomix.android.ui.screens.LoginForm
@@ -83,6 +90,10 @@ private fun App() {
     }
     val sessions = remember { AppSources.create(context) }
     val presets = remember { AppSources.presets() }
+    val app = context.applicationContext as? MultiComiXApp
+    val uiOptions = remember { app?.appPrefs?.uiOptions ?: UiOptions() }
+    val hazeState = rememberGlassState()
+    SideEffect { GlassHost.state = hazeState }
 
     LaunchedEffect(Unit) {
         (context.applicationContext as? MultiComiXApp)?.let { app ->
@@ -135,7 +146,9 @@ private fun App() {
         loginStatus = ""
     }
 
+    CompositionLocalProvider(LocalUiOptions provides uiOptions) {
     Scaffold(
+        modifier = Modifier.fillMaxSize().glassSource(hazeState),
         topBar = {
             GlassTopBar(
                 title = "MultiComiX",
@@ -270,6 +283,7 @@ private fun App() {
                 )
             }
         }
+    }
     }
 }
 
