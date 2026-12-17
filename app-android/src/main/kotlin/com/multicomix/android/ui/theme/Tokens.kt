@@ -41,6 +41,8 @@ object Radius {
     val xl: Dp @Composable @ReadOnlyComposable get() = scale.xl
     /** --r-pill，胶囊形。用于页码这类短小的浮动标签。 */
     val pill: Dp = 999.dp
+    /** 玻璃表面默认圆角（不随风格缩放，供 RealGlass 等组件作默认值）。 */
+    val glass: Dp = 16.dp
 }
 
 object Spacing {

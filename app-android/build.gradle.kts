@@ -76,6 +76,9 @@ dependencies {
     implementation("androidx.work:work-runtime:2.10.0")
     // Baseline Profile 的运行时安装器
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    // 技术储备：真实背景采样玻璃（haze 2.1）
+    implementation("dev.chrisbanes.haze:haze:2.1.0")
+    implementation("dev.chrisbanes.haze:haze-blur:2.1.0")
     // 只保留 core 的 Icons / materialIcon 基础设施；实际图标已迁入本地 icons/，
     // 不再引入 material-icons-extended（上万个类）。
     implementation("androidx.compose.material:material-icons-core")

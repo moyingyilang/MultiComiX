@@ -86,6 +86,9 @@ data class RadiusScale(
  */
 enum class SurfaceCraft { Acrylic, Glass, Blur, Card, Tonal }
 
+/** 按压反馈类型：不反馈 / 下沉 / 提亮。 */
+enum class PressFeedback { None, Sink, Highlight }
+
 /**
  * 表面参数。
  *
@@ -123,6 +126,8 @@ data class SurfaceSpec(
     val shadows: List<Dp>,
     /** 按下时的缩放（Miuix 的弹性手感），1f = 不缩放。 */
     val pressScale: Float = 1f,
+    /** 按压反馈类型；与 [pressScale] 配合：None 时忽略缩放。 */
+    val pressFeedback: PressFeedback = PressFeedback.Sink,
 ) {
     fun shadowOf(level: Int): Dp = shadows.getOrElse(level) { shadows.lastOrNull() ?: 0.dp }
 }

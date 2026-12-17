@@ -40,6 +40,7 @@ import com.multicomix.android.ui.LocalWallpaper
 import com.multicomix.android.ui.LocalUiOptions
 import com.multicomix.android.ui.theme.jmShape
 import com.multicomix.android.ui.theme.Elevation
+import com.multicomix.android.ui.theme.JmSpring
 import com.multicomix.android.ui.theme.JmTheme
 import com.multicomix.android.ui.theme.Radius
 import com.multicomix.android.ui.theme.Sizing
@@ -103,10 +104,13 @@ fun GlassSurface(
     // 按压反馈：HyperOS 的卡片按下会微微缩一下（弹性），其它风格保持 1f 不缩放
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    // 按压反馈类型来自 token（Miuix 的 pressFeedbackType 模型）：
+    // None 不缩放；Highlight 不缩放只提亮；Sink 走各风格自己的 pressScale。
+    val feedback = surface.pressFeedback
     val scale by animateFloatAsState(
-        targetValue = if (pressed) surface.pressScale else 1f,
+        targetValue = if (pressed && feedback == com.multicomix.android.ui.theme.PressFeedback.Sink) surface.pressScale else 1f,
         animationSpec = if (spec.motion.springy) {
-            spring(dampingRatio = 0.55f, stiffness = 900f)
+            JmSpring.press
         } else {
             tween(spec.motion.fast)
         },
@@ -131,8 +135,14 @@ fun GlassSurface(
             surface.craft == SurfaceCraft.Blur
         )
     val alphaScale = surface.fillAlphaScale * (if (ultra) ULTRA_TRANSLUCENT_FILL else 1f)
-    val fill = raw.copy(alpha = (raw.alpha * alphaScale).coerceIn(0f, 1f))
-    val elevation = when (level) {
+    // 实心材质（Miuix = Card、Material = Tonal）**本来就该是不透明的**：
+    // 它们靠卡片本身立起来，透光会让层次糊掉。这里把 alpha 钉到 1，并禁用玻璃。
+    val solidCraft = surface.craft == SurfaceCraft.Card || surface.craft == SurfaceCraft.Tonal
+    val fill = if (solidCraft) raw.copy(alpha = 1f) else raw.copy(alpha = (raw.alpha * alphaScale).coerceIn(0f, 1f))
+    // 分层手段按材质分：Miuix(Card) 靠描边、不用阴影；Material(Tonal) 靠 elevation。
+    val elevation = if (surface.craft == SurfaceCraft.Card) {
+        0.dp
+    } else when (level) {
         GlassLevel.Card -> Elevation.sm
         GlassLevel.Raised -> Elevation.card
         GlassLevel.Flyout -> Elevation.flyout
@@ -156,7 +166,38 @@ fun GlassSurface(
             }
             .shadow(elevation, shape, clip = false)
             .clip(shape)
-            .background(fill)
+            // 有 haze 状态、且用户没把玻璃质量关掉时，用**真玻璃**：实时采样背后内容做模糊
+            // （backdrop blur）。关掉时退回原来的半透明填充 —— 低端机上这一档能省掉
+            // 每帧的采样与模糊。见 UiOptions.glassQuality。
+            //
+            // tint 用 **surface2 的 RGB**，不是当前层级的 raw：
+            // surface1 在深色主题里是 `0x0EFFFFFF`（白 5.5%），把它 alpha 抬到 0.86 就是
+            // “白 86%”—— 直接变不透明白板（踩过）。surface2 是 #262931（浅色 #FFFFFF），
+            // 拿它的 RGB 再给 0.86 才是 KernelSU 那种深色乳白玻璃。
+            .then(
+                if (!com.multicomix.android.LiteFeatures.ENABLED && !solidCraft &&
+                    GlassHost.state != null && options.glassQuality.usesBackdrop
+                ) {
+                    Modifier.glassSurface(
+                        state = GlassHost.state!!,
+                        shape = shape,
+                        blurRadius = options.glassQuality.blurRadius!!,
+                        tint = c.surface2.copy(alpha = if (ultra) 0.22f else 0.40f),
+                        noise = options.glassQuality.noise,
+                        saturation = options.glassQuality.saturation,
+                    )
+                } else {
+                    Modifier.background(fill)
+                },
+            )
+            .then(
+                // Highlight 档（Material tonal）：按下不缩放，只把表面提亮一档
+                if (feedback == com.multicomix.android.ui.theme.PressFeedback.Highlight) {
+                    Modifier.background(c.text.copy(alpha = if (pressed) 0.06f else 0f))
+                } else {
+                    Modifier
+                },
+            )
             .then(
                 // 强调色薄染（Translucent）：铺在填充之上、内容之下，像 Windhawk 把
                 // 系统强调色染到窗口上一样
