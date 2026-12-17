@@ -3,11 +3,16 @@ package com.multicomix.android.data.download
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.multicomix.core.tech.DownloadPhase
+import com.multicomix.core.tech.DownloadRequest
+import com.multicomix.core.tech.DownloadService
+import com.multicomix.core.tech.DownloadState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -35,7 +40,7 @@ class BuiltInDownloader(
     private val context: Context,
     private val client: OkHttpClient,
     private val scope: CoroutineScope,
-) {
+) : DownloadService {
     enum class State { Queued, Running, Done, Failed, Canceled, Converting }
 
     data class Task(
@@ -43,6 +48,8 @@ class BuiltInDownloader(
         val aid: String,
         val title: String,
         val url: String,
+        val headers: Map<String, String> = emptyMap(),
+        val fileName: String? = null,
         val state: State = State.Queued,
         val progress: Float = 0f,
         val bytes: Long = 0L,
@@ -75,7 +82,24 @@ class BuiltInDownloader(
         pump()
     }
 
-    fun cancel(id: String) {
+    override fun enqueue(request: DownloadRequest) {
+        val id = request.id.ifBlank {
+            "dl-${System.currentTimeMillis()}-${request.url.hashCode()}"
+        }
+        if (_tasks.value.any { it.id == id }) return
+        val task = Task(
+            id = id,
+            aid = request.groupId,
+            title = request.title,
+            url = request.url,
+            headers = request.headers,
+            fileName = request.fileName,
+        )
+        _tasks.update { it + task }
+        pump()
+    }
+
+    override fun cancel(id: String) {
         jobs.remove(id)?.cancel()
         _tasks.update { list ->
             list.map { if (it.id == id && it.state in setOf(State.Queued, State.Running)) it.copy(state = State.Canceled) else it }
@@ -83,15 +107,28 @@ class BuiltInDownloader(
         pump()
     }
 
-    fun retry(id: String) {
+    override fun retry(id: String) {
         _tasks.update { list ->
             list.map { if (it.id == id) it.copy(state = State.Queued, progress = 0f, error = null) else it }
         }
         pump()
     }
 
-    fun clearFinished() {
+    override fun clearFinished() {
         _tasks.update { list -> list.filter { it.state in setOf(State.Queued, State.Running, State.Converting) } }
+    }
+
+    override fun snapshot(): List<DownloadState> = _tasks.value.map { it.toDownloadState() }
+
+    override fun subscribe(listener: (List<DownloadState>) -> Unit): AutoCloseable {
+        val job = scope.launch {
+            tasks.collect { list -> listener(list.map { it.toDownloadState() }) }
+        }
+        return object : AutoCloseable {
+            override fun close() {
+                job.cancel()
+            }
+        }
     }
 
     /**
@@ -201,13 +238,16 @@ class BuiltInDownloader(
     private fun start(task: Task) {
         jobs[task.id] = scope.launch(Dispatchers.IO) {
             _tasks.update { list -> list.map { if (it.id == task.id) it.copy(state = State.Running, progress = 0f) else it } }
-            val safeName = task.title.ifBlank { "jmnext-${task.aid}" }
+            val safeName = (task.fileName ?: task.title).ifBlank { "jmnext-${task.aid}" }
                 .replace(Regex("""[/\\:*?"<>|]"""), "_")
                 .take(80)
             // 先写到 .part，完成后再按文件头改名（服务端的包没有后缀）
             val part = File(dir(), "$safeName.part")
             runCatching {
-                client.newCall(Request.Builder().url(task.url).get().build()).execute().use { resp ->
+                val request = Request.Builder().url(task.url).get().apply {
+                    task.headers.forEach { (k, v) -> header(k, v) }
+                }.build()
+                client.newCall(request).execute().use { resp ->
                     if (!resp.isSuccessful) error("HTTP ${resp.code}")
                     val body = resp.body ?: error("空响应")
                     val total = body.contentLength()
@@ -258,6 +298,31 @@ class BuiltInDownloader(
         }
     }
 }
+
+private fun BuiltInDownloader.Task.toDownloadState(): DownloadState = DownloadState(
+    request = DownloadRequest(
+        id = id,
+        groupId = aid,
+        title = title,
+        url = url,
+        headers = headers,
+        fileName = fileName,
+    ),
+    phase = when (state) {
+        BuiltInDownloader.State.Queued -> DownloadPhase.QUEUED
+        BuiltInDownloader.State.Running -> DownloadPhase.RUNNING
+        BuiltInDownloader.State.Done -> DownloadPhase.DONE
+        BuiltInDownloader.State.Failed -> DownloadPhase.FAILED
+        BuiltInDownloader.State.Canceled -> DownloadPhase.CANCELED
+        BuiltInDownloader.State.Converting -> DownloadPhase.CONVERTING
+    },
+    progress = progress,
+    bytes = bytes,
+    totalBytes = total,
+    error = error,
+    filePath = path,
+    convertedPath = convertedPath,
+)
 
 /**
  * 动图 WebP → GIF（2.4.0）。

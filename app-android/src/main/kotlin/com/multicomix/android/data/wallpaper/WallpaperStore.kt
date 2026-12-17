@@ -2,6 +2,9 @@ package com.multicomix.android.data.wallpaper
 
 import android.content.Context
 import androidx.core.content.edit
+import com.multicomix.core.tech.WallpaperKind
+import com.multicomix.core.tech.WallpaperService
+import com.multicomix.core.tech.WallpaperSnapshot
 import com.multicomix.jm.data.remote.JmJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -112,7 +115,7 @@ data class WallpaperState(
  * 所以广告域名拦截同样覆盖它；壁纸不是广告，不会被拦，但如果哪天某个图源
  * 变成广告域名，它会被自动挡掉。
  */
-class WallpaperStore(context: Context, private val client: OkHttpClient) {
+class WallpaperStore(context: Context, private val client: OkHttpClient) : WallpaperService {
 
     private val appContext = context.applicationContext
 
@@ -130,15 +133,37 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) {
 
     val snapshot: WallpaperState get() = _state.value
 
+    override fun currentState(): WallpaperSnapshot = snapshot.toSnapshot()
+
+    override suspend fun next(force: Boolean): Result<WallpaperSnapshot> =
+        runCatching {
+            advance(force = force)
+            snapshot.toSnapshot()
+        }
+
+    override fun setKind(kind: WallpaperKind) {
+        val mode = when (kind) {
+            WallpaperKind.OFF -> WallpaperMode.Off
+            WallpaperKind.BING -> WallpaperMode.Bing
+            WallpaperKind.ANIME -> WallpaperMode.Anime
+            WallpaperKind.ALL -> WallpaperMode.All
+            WallpaperKind.CUSTOM -> WallpaperMode.Custom
+            WallpaperKind.SYSTEM -> WallpaperMode.SystemWallpaper
+            WallpaperKind.SOLID -> WallpaperMode.Solid
+            WallpaperKind.PICSUM -> WallpaperMode.Picsum
+        }
+        setMode(mode)
+    }
+
     fun setMode(mode: WallpaperMode) {
         update { it.copy(mode = mode, error = null) }
     }
 
-    fun setBlur(value: Int) = update { it.copy(blur = value.coerceIn(0, MAX_BLUR)) }
+    override fun setBlur(blur: Int) = update { it.copy(blur = blur.coerceIn(0, MAX_BLUR)) }
 
-    fun setDim(value: Float) = update { it.copy(dim = value.coerceIn(0f, MAX_DIM)) }
+    override fun setDim(dim: Float) = update { it.copy(dim = dim.coerceIn(0f, MAX_DIM)) }
 
-    fun setIntervalSeconds(seconds: Int) = update { it.copy(intervalSeconds = seconds.coerceAtLeast(0)) }
+    override fun setIntervalSeconds(seconds: Int) = update { it.copy(intervalSeconds = seconds.coerceAtLeast(0)) }
 
     /**
      * 清除壁纸缓存并立刻换一张。
@@ -156,10 +181,10 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) {
             putBoolean(KEY_WANT_REFRESH, true)
         }
         update { it.copy(url = null, error = null) }
-        next(force = true)
+        advance(force = true)
     }
 
-    fun setCustomUrl(url: String) = update { it.copy(customUrl = url.trim()) }
+    override fun setCustomUrl(url: String) = update { it.copy(customUrl = url.trim()) }
 
     /**
      * 换一张。
@@ -167,7 +192,7 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) {
      * @param force 手动「换一张」时为 true：忽略冷却与「今天已取过」的限制
      *   （但缓存里还有没用过的地址时仍然优先用缓存，不额外打接口）。
      */
-    suspend fun next(force: Boolean = false) = gate.withLock {
+    private suspend fun advance(force: Boolean = false) = gate.withLock {
         val s = _state.value
         when (s.mode) {
             WallpaperMode.Off -> update { it.copy(url = null, credit = null, error = null) }
@@ -398,3 +423,25 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) {
         private const val KEY_WANT_REFRESH = "want_refresh"
     }
 }
+
+private fun WallpaperState.toSnapshot(): WallpaperSnapshot = WallpaperSnapshot(
+    kind = when (mode) {
+        WallpaperMode.Off -> WallpaperKind.OFF
+        WallpaperMode.Bing -> WallpaperKind.BING
+        WallpaperMode.Anime -> WallpaperKind.ANIME
+        WallpaperMode.All -> WallpaperKind.ALL
+        WallpaperMode.Custom -> WallpaperKind.CUSTOM
+        WallpaperMode.SystemWallpaper -> WallpaperKind.SYSTEM
+        WallpaperMode.Solid -> WallpaperKind.SOLID
+        WallpaperMode.Picsum -> WallpaperKind.PICSUM
+    },
+    url = url,
+    credit = credit,
+    intervalSeconds = intervalSeconds,
+    blur = blur,
+    dim = dim,
+    customUrl = customUrl,
+    solidColor = solidColor,
+    loading = loading,
+    error = error,
+)
