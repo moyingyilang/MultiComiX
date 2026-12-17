@@ -274,3 +274,12 @@ object FontSize {
     val label = 13.sp
     val caption = 11.5.sp
 }
+
+/** 压在图片上的前景令牌（封面/hero 等"图上叠字"场景）。 */
+object Overlay {
+    val scrim = Color(0xD9000000)
+    val onImage = Color.White
+    val onImageSecondary = Color(0xCCFFFFFF)
+    val pill = Color(0xCCFFFFFF)
+    val onPill = Color.Black
+}
