@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -22,9 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.multicomix.android.data.ReadProgressStore
+import com.multicomix.android.data.StartupUpdateCheck
 import com.multicomix.android.data.prefs.SharedPrefsKeyValueStore
 import com.multicomix.android.sources.AppSources
 import com.multicomix.android.ui.GlassSideNav
+import com.multicomix.android.ui.NoticeHost
 import com.multicomix.android.ui.SearchHistory
 import com.multicomix.android.ui.components.GlassTopBar
 import com.multicomix.android.ui.components.ambientBase
@@ -55,7 +58,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val presets = AppSources.presets()
-        setContent { com.multicomix.android.ui.theme.JmTheme(theme = presets.theme) { App() } }
+        setContent {
+            com.multicomix.android.ui.theme.JmTheme(theme = presets.theme) {
+                Box {
+                    App()
+                    NoticeHost()
+                }
+            }
+        }
     }
 }
 
@@ -73,6 +83,12 @@ private fun App() {
     }
     val sessions = remember { AppSources.create(context) }
     val presets = remember { AppSources.presets() }
+
+    LaunchedEffect(Unit) {
+        (context.applicationContext as? MultiComiXApp)?.let { app ->
+            runCatching { StartupUpdateCheck.run(app) }
+        }
+    }
 
     // 旧版本存的可能是显示名（EH / Pica / JM），这里兼容并按 id 落盘。
     val initialSourceId = remember {

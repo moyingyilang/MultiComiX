@@ -10,6 +10,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.multicomix.android.data.AppIcons
 import com.multicomix.android.data.CrashLogger
+import com.multicomix.android.data.GitHubUpdateService
 import com.multicomix.android.data.SelfTuner
 import com.multicomix.android.data.auth.AndroidKeystoreKeyProvider
 import com.multicomix.android.data.download.BuiltInDownloader
@@ -20,6 +21,7 @@ import com.multicomix.android.data.tagdb.TagLibraryStore
 import com.multicomix.android.data.tags.TagHarvestStore
 import com.multicomix.android.data.tags.TagUploadScheduler
 import com.multicomix.android.data.wallpaper.WallpaperStore
+import com.multicomix.core.tech.UpdateService
 import com.multicomix.jm.data.JmRepository
 import com.multicomix.jm.data.TagBlockResolver
 import com.multicomix.jm.data.TagCache
@@ -113,6 +115,11 @@ class MultiComiXApp : Application(), SingletonImageLoader.Factory {
         )
     }
 
+    /** 更新检查：通用能力接口，指向 MultiComiX 自己的发布仓库。 */
+    val updateService: UpdateService by lazy {
+        GitHubUpdateService(repository.okHttp, UPDATE_REPO) { appPrefs.updateSource }
+    }
+
     /** 列表里的标签屏蔽：异步补详情、缓存落盘、规则跟随 BlockStore。 */
     val tagBlocker: TagBlockResolver by lazy {
         val prefs = getSharedPreferences(PREFS_TAG_CACHE, MODE_PRIVATE)
@@ -169,6 +176,7 @@ class MultiComiXApp : Application(), SingletonImageLoader.Factory {
 
         private const val PREFS_TAG_CACHE = "jm_tag_cache"
         private const val KEY_TAG_CACHE = "tag_cache_v1"
+        private const val UPDATE_REPO = "moyingyilang/MultiComiX"
 
         private val cores: Int = Runtime.getRuntime().availableProcessors()
         private val fetchParallelism: Int = (cores * 2).coerceIn(4, 16)
