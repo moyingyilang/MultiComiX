@@ -64,7 +64,9 @@ dependencies {
     implementation("com.squareup:gifencoder:0.10.1")
     // 技术储备：标签采集的后台上传调度（与 JMNeXt 对齐）
     implementation("androidx.work:work-runtime:2.10.0")
-    implementation("androidx.compose.material:material-icons-extended")
+    // 只保留 core 的 Icons / materialIcon 基础设施；实际图标已迁入本地 icons/，
+    // 不再引入 material-icons-extended（上万个类）。
+    implementation("androidx.compose.material:material-icons-core")
     debugImplementation("androidx.compose.ui:ui-tooling")
     // Android 模块的单元测试走 JUnit4 运行器（kotlin("test") 在此不会解析到实现）
     testImplementation("junit:junit:4.13.2")
