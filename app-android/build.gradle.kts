@@ -62,6 +62,8 @@ dependencies {
     // 动图 WebP 转 GIF（下载器技术更新）：awebp 解帧 + square gifencoder 编码
     implementation("com.github.penfeizhou.android.animation:awebp:3.0.4")
     implementation("com.squareup:gifencoder:0.10.1")
+    // 技术储备：标签采集的后台上传调度（与 JMNeXt 对齐）
+    implementation("androidx.work:work-runtime:2.10.0")
     implementation("androidx.compose.material:material-icons-extended")
     debugImplementation("androidx.compose.ui:ui-tooling")
     // Android 模块的单元测试走 JUnit4 运行器（kotlin("test") 在此不会解析到实现）

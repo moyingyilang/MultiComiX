@@ -2,6 +2,8 @@ package com.multicomix.android.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
+import com.multicomix.android.ui.components.GlassQuality
+import com.multicomix.android.ui.components.LoadingAnim
 import com.multicomix.android.ui.theme.MotionStyle
 
 /**
@@ -29,7 +31,16 @@ data class UiOptions(
     val predictiveBack: Boolean = false,
     /** 动效性格（标准 / Plasma）。 */
     val motionStyle: MotionStyle = MotionStyle.Default,
+    /** 玻璃质量（高 / 中 / 关）。 */
+    val glassQuality: GlassQuality = GlassQuality.Medium,
+    /** 加载指示器样式。 */
+    val loadingAnim: LoadingAnim = LoadingAnim.Classic,
+    /** 首页版面（Bento / Classic）。 */
+    val homeLayout: HomeLayout = HomeLayout.Bento,
 )
+
+/** 首页版面：Bento 精选栅格 / 经典列表。 */
+enum class HomeLayout { Bento, Classic }
 
 /** 当前生效的可选开关。拿不到时用全默认值 —— 这些开关不该让界面崩掉。 */
 val LocalUiOptions = staticCompositionLocalOf { UiOptions() }

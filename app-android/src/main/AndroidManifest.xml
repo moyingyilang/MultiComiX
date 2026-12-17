@@ -3,20 +3,69 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
+        android:name=".MultiComiXApp"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="MultiComiX"
         android:supportsRtl="true"
         android:theme="@style/Theme.MultiComiX">
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="MultiComiX">
+            android:label="MultiComiX" />
+        <activity-alias
+            android:name="com.multicomix.MainActivityOD"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_od"
+            android:label="MultiComiX"
+            android:targetActivity="com.multicomix.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name="com.multicomix.MainActivityOL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_ol"
+            android:label="MultiComiX"
+            android:targetActivity="com.multicomix.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.multicomix.MainActivityCD"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_cd"
+            android:label="MultiComiX"
+            android:targetActivity="com.multicomix.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.multicomix.MainActivityCL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_cl"
+            android:label="MultiComiX"
+            android:targetActivity="com.multicomix.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <receiver
+            android:name="com.multicomix.android.data.SerialNotifyReceiver"
+            android:exported="false" />
     </application>
 </manifest>

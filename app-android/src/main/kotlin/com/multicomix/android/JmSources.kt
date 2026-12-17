@@ -20,6 +20,9 @@ object JmSources {
 
     fun create(context: Context): JmSource {
         val app = context.applicationContext
+        if (app is MultiComiXApp) {
+            return JmSource(app.repository)
+        }
         val secure = SecureStore(
             prefs = SharedPrefsKeyValueStore(app, "multicomix_jm_secure"),
             keys = AndroidKeystoreKeyProvider(),

@@ -2,6 +2,7 @@ package com.multicomix.android.data.wallpaper
 
 import android.content.Context
 import androidx.core.content.edit
+import com.multicomix.jm.data.remote.JmJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,20 +13,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-/** 壁纸接口响应可能多字段；宽容解析与主项目一致，但不再从 source-jm 借配置。 */
-private val WallpaperJson: Json = Json {
-    ignoreUnknownKeys = true
-    isLenient = true
-    explicitNulls = false
-    coerceInputValues = true
-}
+import com.multicomix.jm.wallpaper.rotationStep
 
 /**
  * 把 Bing 返回地址里的 `_宽x高` 段改成我们要的尺寸。
@@ -68,6 +61,9 @@ enum class WallpaperMode(val label: String, val desc: String) {
     Anime("二次元随机", "t.alcy.cc / t.mwm.moe / loliapi 三个源依次尝试"),
     All("全部随机", "Bing 与二次元混合"),
     Custom("自定义地址", "自己填一个图片直链"),
+    SystemWallpaper("跟随手机壁纸", "读取系统当前壁纸（Android）；换壁纸后回到应用或点「重新读取」生效"),
+    Solid("纯色", "只用你选的一个颜色，不加载图片（零请求）"),
+    Picsum("Picsum 摄影", "按设备方向取图：手机竖图、平板/桌面横图（picsum.photos，无需 key）"),
 }
 
 /**
@@ -84,14 +80,22 @@ data class WallpaperState(
     val blur: Int = 0,
     /** 压暗遮罩 0..0.6（对应博客的 `--wallpaper-dim`，默认 0.12）。 */
     val dim: Float = 0.12f,
-    /** 自动更换间隔（分钟），0 = 只在手动「换一张」时换。 */
-    val intervalMinutes: Int = 0,
+    /**
+     * 自动更换间隔（**秒**），0 = 只在手动「换一张」时换。
+     *
+     * 从分钟改成秒：用户要按「时/分/秒」控制粒度（想快速轮换看不同图），
+     * 只给分钟级最细就是 1 分钟，太粗。旧值（分钟）在读取时按 *60 迁移。
+     */
+    val intervalSeconds: Int = 0,
     val customUrl: String = "",
+    /** 纯色模式的颜色（ARGB）。默认深灰蓝，和主题底接近。 */
+    val solidColor: Int = 0,   // 0 = 自动：深色纯黑、浅色纯白
     val loading: Boolean = false,
     val error: String? = null,
 ) {
     /** 该不该画图片层。纯渐变模式下永远是 false。 */
-    val showsImage: Boolean get() = mode != WallpaperMode.Off && !url.isNullOrBlank()
+
+    val showsImage: Boolean get() = mode != WallpaperMode.Off && mode != WallpaperMode.Solid && !url.isNullOrBlank()
 }
 
 /**
@@ -134,7 +138,26 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) {
 
     fun setDim(value: Float) = update { it.copy(dim = value.coerceIn(0f, MAX_DIM)) }
 
-    fun setInterval(minutes: Int) = update { it.copy(intervalMinutes = minutes.coerceAtLeast(0)) }
+    fun setIntervalSeconds(seconds: Int) = update { it.copy(intervalSeconds = seconds.coerceAtLeast(0)) }
+
+    /**
+     * 清除壁纸缓存并立刻换一张。
+     *
+     * 用户反馈"翻来覆去只有那几张、也清不掉" —— 之前根本没有入口，
+     * 缓存键写在同一个 prefs 里且从不失效。这里把两个候选池、Bing 的跨天标记
+     * 与轮换游标一起清掉，再强制取一次。
+     */
+    suspend fun clearCache() {
+        prefs.edit {
+            remove(KEY_BING)
+            remove(KEY_ANIME)
+            remove(KEY_BING_DAY)
+            remove(KEY_CURSOR)
+            putBoolean(KEY_WANT_REFRESH, true)
+        }
+        update { it.copy(url = null, error = null) }
+        next(force = true)
+    }
 
     fun setCustomUrl(url: String) = update { it.copy(customUrl = url.trim()) }
 
@@ -148,6 +171,29 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) {
         val s = _state.value
         when (s.mode) {
             WallpaperMode.Off -> update { it.copy(url = null, credit = null, error = null) }
+            // 跟随系统壁纸：不联网，读本机壁纸缓存成文件后走同一个图片链路
+            // 纯色：不联网、不读文件，只有一个颜色
+            WallpaperMode.Solid -> update { it.copy(url = null, credit = null, error = null) }
+
+            WallpaperMode.SystemWallpaper -> {
+                val url = SystemWallpaperSource.load(appContext)
+                if (url == null) {
+                    val why = SystemWallpaperSource.unsupportedReason(appContext)
+                        ?: "读不到系统壁纸，已退回纯色（可查看日志 JmWallpaper）"
+                    update { it.copy(url = null, credit = null, error = why) }
+                } else {
+                    update { it.copy(url = url, credit = "系统壁纸", error = null) }
+                }
+            }
+
+            // Picsum：按设备方向取竖/横图。手机 = 竖屏，平板与桌面 = 横屏。
+            WallpaperMode.Picsum -> {
+                val portrait = isPortraitDevice()
+                val w = if (portrait) 1080 else 1920
+                val h = if (portrait) 1920 else 1080
+                val url = "https://picsum.photos/$w/$h?random=${System.nanoTime()}"
+                update { it.copy(url = url, credit = if (portrait) "Picsum 竖图" else "Picsum 横图", error = null) }
+            }
 
             WallpaperMode.Custom -> {
                 if (s.customUrl.isBlank()) {
@@ -183,11 +229,14 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) {
 
         // 什么时候才联网：缓存没攒够（4 张）或空的，或者 Bing 跨天了。
         // 攒够之后就一直吃缓存轮换 —— 第三方接口不该被我们反复调用
-        val needFetch = cache.isEmpty() || cache.size < CACHE_MIN || (wantBing && staleBing)
+        // 走完一整轮也要重新取：否则攒够 CACHE_MIN 之后就永远吃同一批缓存（用户反馈"翻来覆去只有那几张"）
+        val wrapRefresh = prefs.getBoolean(KEY_WANT_REFRESH, false)
+        val needFetch = cache.isEmpty() || cache.size < CACHE_MIN || (wantBing && staleBing) || wrapRefresh
         if (needFetch) {
             val fetched = if (wantBing) fetchBing() else fetchAnime()
-            val merged = (cache + fetched).distinct().take(CACHE_MAX)
+            val merged = (fetched + cache).distinct().take(CACHE_MAX)   // 新图优先：旧写法老图在前，被 take(CACHE_MAX) 截掉，池子因此钉死
             writeCache(if (wantBing) KEY_BING else KEY_ANIME, merged)
+            prefs.edit { putBoolean(KEY_WANT_REFRESH, false) }
             if (wantBing) {
                 prefs.edit {
                     putString(KEY_BING_DAY, day)
@@ -200,13 +249,16 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) {
             .ifEmpty { cache }
             .ifEmpty { throw IllegalStateException("图源没有返回可用地址") }
 
-        // 轮换：按游标取，跳过当前这张，避免连点两次看到同一张
-        var cursor = prefs.getInt(KEY_CURSOR, 0) % pool.size
-        if (pool.size > 1 && pool.getOrNull(cursor) == s.url) cursor = (cursor + 1) % pool.size
-        prefs.edit { putInt(KEY_CURSOR, (cursor + 1) % pool.size) }
+        // 轮换：决策抽到共享层的 rotationStep（有单测），这里只负责落盘与取值
+        val step = rotationStep(prefs.getInt(KEY_CURSOR, 0), pool, s.url)
+        prefs.edit {
+            putInt(KEY_CURSOR, step.nextCursor)
+            // 走完一轮：下次 pick 前先补一批新图（这是"翻来覆去只有那几张"的主因之一）
+            if (step.wrap) putBoolean(KEY_WANT_REFRESH, true)
+        }
 
         return s.copy(
-            url = pool[cursor],
+            url = pool[step.index],
             credit = if (wantBing) prefs.getString(KEY_CREDIT, null) else ANIME_CREDIT,
             error = null,
         )
@@ -217,7 +269,7 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) {
         client.newCall(req).execute().use { resp ->
             val body = resp.body.string()
             if (!resp.isSuccessful) throw IllegalStateException("Bing 接口 HTTP ${resp.code}")
-            val parsed = WallpaperJson.decodeFromString(BingResponse.serializer(), body)
+            val parsed = JmJson.decodeFromString(BingResponse.serializer(), body)
             fetchedCredit = parsed.copyright
             val portrait = appContext.resources.configuration.orientation ==
                 android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -273,28 +325,37 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) {
         credit = prefs.getString(KEY_CREDIT, null),
         blur = prefs.getInt(KEY_BLUR, 0),
         dim = prefs.getFloat(KEY_DIM, 0.12f),
-        intervalMinutes = prefs.getInt(KEY_INTERVAL, 0),
+        intervalSeconds = prefs.getInt(KEY_INTERVAL_SEC, -1)
+            .let { if (it >= 0) it else prefs.getInt(KEY_INTERVAL, 0) * 60 },
         customUrl = prefs.getString(KEY_CUSTOM, "").orEmpty(),
+        solidColor = prefs.getInt(KEY_SOLID, 0),
     )
 
     private fun write(s: WallpaperState) = prefs.edit {
         putString(KEY_MODE, s.mode.name)
         putString(KEY_URL, s.url)
         putString(KEY_CUSTOM, s.customUrl)
+        putInt(KEY_SOLID, s.solidColor)
         putInt(KEY_BLUR, s.blur)
         putFloat(KEY_DIM, s.dim)
-        putInt(KEY_INTERVAL, s.intervalMinutes)
+        putInt(KEY_INTERVAL_SEC, s.intervalSeconds)
     }
 
     private fun readCache(key: String): List<String> = runCatching {
-        WallpaperJson.decodeFromString(
+        JmJson.decodeFromString(
             ListSerializer(String.serializer()),
             prefs.getString(key, null) ?: "[]",
         )
     }.getOrDefault(emptyList())
 
     private fun writeCache(key: String, urls: List<String>) = prefs.edit {
-        putString(key, WallpaperJson.encodeToString(ListSerializer(String.serializer()), urls))
+        putString(key, JmJson.encodeToString(ListSerializer(String.serializer()), urls))
+    }
+
+    /** 设备是否竖屏形态：手机（最小宽度 < 600dp）算竖屏，平板/桌面算横屏。 */
+    fun isPortraitDevice(): Boolean {
+        val cfg = appContext.resources.configuration
+        return cfg.smallestScreenWidthDp < 600
     }
 
     private fun today(): String =
@@ -324,13 +385,16 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) {
         private const val KEY_MODE = "mode"
         private const val KEY_URL = "url"
         private const val KEY_CREDIT = "credit"
-        private const val KEY_CUSTOM = "custom_url"
+        private const val KEY_SOLID = "wallpaper_solid"
+    private const val KEY_CUSTOM = "custom_url"
         private const val KEY_BLUR = "blur"
         private const val KEY_DIM = "dim"
         private const val KEY_INTERVAL = "interval"
+        private const val KEY_INTERVAL_SEC = "interval_sec"
         private const val KEY_CURSOR = "cursor"
         private const val KEY_BING = "cache_bing"
         private const val KEY_ANIME = "cache_anime"
         private const val KEY_BING_DAY = "bing_day"
+        private const val KEY_WANT_REFRESH = "want_refresh"
     }
 }
