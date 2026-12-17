@@ -35,6 +35,16 @@ android {
         // 测试安装用 debug 签名；Release 签名由用户掌握，不入仓库
         getByName("debug") { isMinifyEnabled = false }
         getByName("release") { isMinifyEnabled = false }
+        // Baseline Profile 的采集目标：与 release 同源代码、不混淆、独立包名可并存安装。
+        create("benchmark") {
+            initWith(getByName("release"))
+            isMinifyEnabled = false
+            isShrinkResources = false
+            isDebuggable = false
+            applicationIdSuffix = ".benchmark"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 }
 
@@ -64,6 +74,8 @@ dependencies {
     implementation("com.squareup:gifencoder:0.10.1")
     // 技术储备：标签采集的后台上传调度（与 JMNeXt 对齐）
     implementation("androidx.work:work-runtime:2.10.0")
+    // Baseline Profile 的运行时安装器
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     // 只保留 core 的 Icons / materialIcon 基础设施；实际图标已迁入本地 icons/，
     // 不再引入 material-icons-extended（上万个类）。
     implementation("androidx.compose.material:material-icons-core")
