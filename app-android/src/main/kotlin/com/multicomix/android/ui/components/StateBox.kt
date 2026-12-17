@@ -15,23 +15,54 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.multicomix.android.ui.LocalUiOptions
 import com.multicomix.android.ui.theme.JmTheme
 import com.multicomix.android.ui.theme.Spacing
+import kotlinx.coroutines.delay
 
-/** 加载中。用主题强调色，避免 Material 默认紫在博客配色里显得突兀。 */
+/**
+ * 加载中。用主题强调色，避免 Material 默认紫在博客配色里显得突兀。
+ * 指示器样式跟随 [LocalUiOptions.loadingAnim]；超过 8 秒补一句慢网提示。
+ */
 @Composable
 fun LoadingBox(modifier: Modifier = Modifier) {
+    val anim = LocalUiOptions.current.loadingAnim
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(8_000)
+        slow = true
+    }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-            color = JmTheme.colors.accent,
-            strokeWidth = 2.5.dp,
-            modifier = Modifier.size(36.dp),
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            when (anim) {
+                LoadingAnim.Classic -> GifLoading()
+                LoadingAnim.Default -> CircularProgressIndicator(
+                    color = JmTheme.colors.accent,
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(36.dp),
+                )
+                LoadingAnim.ThreeArc -> ThreeArcLoading(color = JmTheme.colors.accent)
+                LoadingAnim.Off -> Unit
+            }
+            if (slow) {
+                Text(
+                    text = "网络较慢，还在加载…",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = JmTheme.colors.textTertiary,
+                    modifier = Modifier.padding(top = Spacing.sm),
+                )
+            }
+        }
     }
 }
 
