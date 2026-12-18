@@ -3,6 +3,7 @@ package com.multicomix.android.data.tags
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.multicomix.android.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
@@ -118,7 +119,7 @@ class TagHarvestStore(context: Context) {
      */
     suspend fun upload(url: String, clientCode: String? = null): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            val pack = exportGzip() ?: error("还没有采集到数据")
+            val pack = exportGzip() ?: error(appContext.getString(R.string.mc_tag_harvest_empty))
             val file = pack.file
             val bytes = file.readBytes()
             val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {

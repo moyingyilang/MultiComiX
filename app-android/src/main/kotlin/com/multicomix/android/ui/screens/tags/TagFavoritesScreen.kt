@@ -108,7 +108,7 @@ class TagFavoritesViewModel(private val repo: JmRepository) : ViewModel() {
             val result = runCatching { repo.updateFavoriteTags("remove", listOf(tag)) }
             val action = result.getOrNull()
             if (result.isFailure || (action != null && !action.isOk)) {
-                val message = action?.msg ?: result.exceptionOrNull()?.message ?: "未知错误"
+                val message = action?.msg ?: result.exceptionOrNull()?.message ?: ""
                 _state.update { it.copy(tags = before, noticeRes = R.string.tagfav_delete_failed_fmt, noticeArg = message) }
             }
         }

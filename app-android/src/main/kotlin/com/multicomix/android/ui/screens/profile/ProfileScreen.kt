@@ -1574,12 +1574,12 @@ private fun DownloadCard(onOpenDownloads: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember(context) { AppPrefs(SharedPrefsKeyValueStore(context, "jm_prefs")) }
     var engine by remember { mutableStateOf(prefs.downloadEngine) }
-    SettingCard(title = "下载") {
+    SettingCard(title = stringResource(R.string.nav_downloads)) {
         ExpandableOptionRow(
-            title = "下载器",
+            title = stringResource(R.string.mc_download_engine),
             options = listOf(
-                "system" to "系统下载器（后台、通知）",
-                "builtin" to "内置下载器（应用内进度）",
+                "system" to stringResource(R.string.mc_download_engine_system),
+                "builtin" to stringResource(R.string.mc_download_engine_builtin),
             ),
             selected = engine,
             onSelect = {
@@ -1616,27 +1616,31 @@ private fun TagHarvestCard() {
         tagCount = harvest.tagCount()
     }
 
-    SettingCard(title = "标签库") {
+    SettingCard(title = stringResource(R.string.mc_tag_library)) {
         ExpandableOptionRow(
-            title = "帮助完善标签库",
+            title = stringResource(R.string.mc_tag_harvest_help),
             options = listOf(
-                "off" to "关闭（不采集）",
-                "on" to "开启：只记录浏览到的标签与作品 id",
+                "off" to stringResource(R.string.mc_tag_harvest_off),
+                "on" to stringResource(R.string.mc_tag_harvest_on),
             ),
             selected = if (enabled) "on" else "off",
             onSelect = {
                 enabled = it == "on"
                 prefs.tagHarvest = enabled
                 harvest.enabled = enabled
-                Notices.success(if (enabled) "已开启标签采集" else "已关闭标签采集")
+                Notices.success(
+                    context.getString(
+                        if (enabled) R.string.mc_tag_harvest_enabled else R.string.mc_tag_harvest_disabled,
+                    ),
+                )
             },
         )
         ExpandableOptionRow(
-            title = "上传方式",
+            title = stringResource(R.string.mc_tag_upload_mode),
             options = listOf(
-                "manual" to "手动：只在点「上传」时提交",
-                "immediate" to "立即：采集后尽快提交（30 分钟最多一次）",
-                "daily" to "每天 00:00 自动提交",
+                "manual" to stringResource(R.string.mc_tag_upload_manual),
+                "immediate" to stringResource(R.string.mc_tag_upload_immediate),
+                "daily" to stringResource(R.string.mc_tag_upload_daily),
             ),
             selected = mode,
             onSelect = {
@@ -1647,14 +1651,13 @@ private fun TagHarvestCard() {
             },
         )
         Text(
-            text = "只上传：作品 id、标签原文、随机去重码。" +
-                "不上传账号、机型、位置、其他应用数据。",
+            text = stringResource(R.string.mc_tag_privacy_1) + stringResource(R.string.mc_tag_privacy_2),
             style = MaterialTheme.typography.labelSmall,
             color = c.textTertiary,
             modifier = Modifier.padding(vertical = Spacing.xs),
         )
         Text(
-            text = "已采集 $count 部作品 · $tagCount 个标签",
+            text = stringResource(R.string.mc_tag_harvest_count, count, tagCount),
             style = MaterialTheme.typography.labelSmall,
             color = c.textTertiary,
             modifier = Modifier.padding(vertical = Spacing.xs),
@@ -1665,11 +1668,11 @@ private fun TagHarvestCard() {
         val libBusy by app.tagLibrary.busy.collectAsStateWithLifecycle()
         Text(
             text = if (libInfo == null || (libInfo?.tags ?: 0) == 0) {
-                "译名词库：尚未下载（界面先显示原文）"
+                stringResource(R.string.mc_tag_library_missing)
             } else {
                 val at = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
                     .format(java.util.Date(libInfo!!.checkedAt.takeIf { it > 0 } ?: System.currentTimeMillis()))
-                "译名词库：${libInfo!!.tags} 个标签 · 检查于 $at"
+                stringResource(R.string.mc_tag_library_info, libInfo!!.tags, at)
             },
             style = MaterialTheme.typography.labelSmall,
             color = c.textTertiary,
@@ -1684,13 +1687,19 @@ private fun TagHarvestCard() {
                         Notices.success(
                             when {
                                 r.isFailure -> context.getString(R.string.profile_update_failed)
-                                r.getOrDefault(false) -> "词库已更新"
-                                else -> "已是最新词库"
+                                r.getOrDefault(false) -> context.getString(R.string.mc_tag_library_updated)
+                                else -> context.getString(R.string.mc_tag_library_latest)
                             }
                         )
                     }
                 },
-            ) { Text(if (libBusy) "更新中…" else "立即更新词库") }
+            ) {
+                Text(
+                    stringResource(
+                        if (libBusy) R.string.mc_tag_library_updating else R.string.mc_tag_library_update,
+                    ),
+                )
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             TextButton(
@@ -1701,7 +1710,7 @@ private fun TagHarvestCard() {
                         val pack = harvest.exportGzip()
                         busy = false
                         if (pack == null) {
-                            Notices.success("还没有采集到数据")
+                            Notices.success(context.getString(R.string.mc_tag_harvest_empty))
                         } else {
                             runCatching {
                                 val uri = androidx.core.content.FileProvider.getUriForFile(
@@ -1714,11 +1723,15 @@ private fun TagHarvestCard() {
                                         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     },
                                 )
-                            }.onFailure { Notices.success("分享失败：${it.message}") }
+                            }.onFailure {
+                                Notices.success(
+                                    context.getString(R.string.mc_tag_share_failed, it.message.orEmpty()),
+                                )
+                            }
                         }
                     }
                 },
-            ) { Text("导出并分享") }
+            ) { Text(stringResource(R.string.mc_tag_export_share)) }
             TextButton(
                 enabled = !busy && count > 0,
                 onClick = {
@@ -1727,22 +1740,24 @@ private fun TagHarvestCard() {
                         val r = harvest.upload(prefs.tagUploadUrl, prefs.tagDeviceCode)
                         busy = false
                         r.onSuccess { n ->
-                            Notices.success("已提交 $n 条，感谢")
+                            Notices.success(context.getString(R.string.mc_tag_upload_done, n))
                             refresh()
                         }.onFailure {
-                            Notices.success("上传失败：${it.message}")
+                            Notices.success(
+                                context.getString(R.string.mc_tag_upload_failed, it.message.orEmpty()),
+                            )
                         }
                     }
                 },
-            ) { Text("上传") }
+            ) { Text(stringResource(R.string.mc_tag_upload)) }
             TextButton(
                 enabled = !busy && count > 0,
                 onClick = {
                     harvest.clear()
                     refresh()
-                    Notices.success("已清除本地采集数据")
+                    Notices.success(context.getString(R.string.mc_tag_harvest_cleared))
                 },
-            ) { Text("清除本地") }
+            ) { Text(stringResource(R.string.mc_tag_harvest_clear)) }
         }
     }
 }

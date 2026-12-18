@@ -2,6 +2,7 @@ package com.multicomix.android.data.wallpaper
 
 import android.app.WallpaperManager
 import android.content.Context
+import com.multicomix.android.R
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.util.Log
@@ -49,10 +50,9 @@ object SystemWallpaperSource {
         val pkg = info.component?.packageName ?: return null
         return when {
             pkg.contains("miwallpaper") ->
-                "当前壁纸由系统壁纸服务（$pkg）托管，第三方应用读不到；" +
-                    "请改用「自定义地址」或「纯色」。"
+                context.getString(R.string.mc_wallpaper_system_unreadable, pkg)
             pkg.isNotEmpty() && !pkg.contains("android") ->
-                "当前是动态/主题壁纸（$pkg），无法作为静态背景读取；请改用「自定义地址」或「纯色」。"
+                context.getString(R.string.mc_wallpaper_dynamic_unreadable, pkg)
             else -> null
         }
     }

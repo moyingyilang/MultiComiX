@@ -683,7 +683,7 @@ fun DetailScreen(
         if (downloadPrefs.downloadEngine == "builtin") {
             val appContext = context.applicationContext as com.multicomix.android.MultiComiXApp
             appContext.downloader.enqueue(comicId, title, url)
-            com.multicomix.android.ui.Notices.success("已加入内置下载队列")
+            com.multicomix.android.ui.Notices.success(appContext.getString(R.string.mc_detail_added_to_downloads))
         } else {
         runCatching {
             val fileName = title.ifBlank { "jmcomic-$comicId" }

@@ -498,11 +498,11 @@ fun ReaderScreen(
                                     },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("屏蔽本作") },
+                                    text = { Text(stringResource(R.string.block_action_work)) },
                                     onClick = {
                                         menuOpen = false
                                         repo.blockStore?.addWork(comicId)
-                                        com.multicomix.android.ui.Notices.success("已屏蔽本作 $comicId")
+                                        com.multicomix.android.ui.Notices.success(context.getString(R.string.mc_block_work_done_fmt, comicId))
                                     },
                                 )
                                 DropdownMenuItem(

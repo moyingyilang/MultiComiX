@@ -31,10 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.multicomix.android.R
 import com.multicomix.android.data.download.BuiltInDownloader
 import com.multicomix.android.ui.components.GlassLevel
 import com.multicomix.android.ui.components.GlassSurface
@@ -59,21 +61,33 @@ fun DownloadsScreen(
 
     Column(Modifier.fillMaxSize()) {
         GlassTopBar(
-            title = "下载",
+            title = stringResource(R.string.nav_downloads),
             subtitle = if (tasks.isEmpty()) null else {
-                "${tasks.count { it.state == BuiltInDownloader.State.Done }}/${tasks.size} 完成"
+                stringResource(
+                    R.string.mc_download_summary,
+                    tasks.count { it.state == BuiltInDownloader.State.Done },
+                    tasks.size,
+                )
             },
             navigation = onBack?.let { back ->
                 {
                     IconButton(onClick = back) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = c.accent)
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.about_back),
+                            tint = c.accent,
+                        )
                     }
                 }
             },
             actions = {
                 if (tasks.any { it.state == BuiltInDownloader.State.Done || it.state == BuiltInDownloader.State.Failed }) {
                     TextButton(onClick = { downloader.clearFinished() }) {
-                        Text("清理已完成", color = c.accent, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            stringResource(R.string.mc_download_clear_finished),
+                            color = c.accent,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
                     }
                 }
             },
@@ -81,8 +95,8 @@ fun DownloadsScreen(
 
         if (tasks.isEmpty()) {
             com.multicomix.android.ui.components.MessageState(
-                title = "还没有下载任务",
-                description = "在详情页点「下载」后，内置下载器会在这里排队。",
+                title = stringResource(R.string.mc_download_empty_title),
+                description = stringResource(R.string.mc_download_empty_desc),
             )
         } else {
             // 平铺：不画圆角容器，只保留行与分隔线
@@ -121,12 +135,18 @@ private fun DownloadRow(
                 )
                 Text(
                     text = when (task.state) {
-                        BuiltInDownloader.State.Queued -> "排队中"
-                        BuiltInDownloader.State.Running -> "下载中 ${(task.progress * 100).toInt()}%"
-                        BuiltInDownloader.State.Done -> "已完成"
-                        BuiltInDownloader.State.Converting -> "转换中…"
-                        BuiltInDownloader.State.Failed -> "失败：${task.error.orEmpty()}"
-                        BuiltInDownloader.State.Canceled -> "已取消"
+                        BuiltInDownloader.State.Queued -> stringResource(R.string.mc_download_queued)
+                        BuiltInDownloader.State.Running -> stringResource(
+                            R.string.mc_download_progress,
+                            (task.progress * 100).toInt(),
+                        )
+                        BuiltInDownloader.State.Done -> stringResource(R.string.mc_download_done)
+                        BuiltInDownloader.State.Converting -> stringResource(R.string.mc_download_converting)
+                        BuiltInDownloader.State.Failed -> stringResource(
+                            R.string.mc_download_failed_fmt,
+                            task.error.orEmpty(),
+                        )
+                        BuiltInDownloader.State.Canceled -> stringResource(R.string.mc_download_canceled)
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = if (task.state == BuiltInDownloader.State.Failed) c.accent else c.textTertiary,
@@ -135,10 +155,14 @@ private fun DownloadRow(
             when (task.state) {
                 BuiltInDownloader.State.Queued,
                 BuiltInDownloader.State.Running,
-                -> TextButton(onClick = { downloader.cancel(task.id) }) { Text("取消") }
+                -> TextButton(onClick = { downloader.cancel(task.id) }) {
+                    Text(stringResource(R.string.folder_cancel))
+                }
                 BuiltInDownloader.State.Failed,
                 BuiltInDownloader.State.Canceled,
-                -> TextButton(onClick = { downloader.retry(task.id) }) { Text("重试") }
+                -> TextButton(onClick = { downloader.retry(task.id) }) {
+                    Text(stringResource(R.string.common_retry))
+                }
                 BuiltInDownloader.State.Done -> {
                     // 在文件夹中打开
                     IconButton(onClick = {
@@ -159,16 +183,28 @@ private fun DownloadRow(
                             openPath(context, task.path)
                         }
                     }) {
-                        Icon(Icons.Filled.FolderOpen, contentDescription = "在文件夹中打开", tint = c.accent)
+                        Icon(
+                            Icons.Filled.FolderOpen,
+                            contentDescription = stringResource(R.string.mc_download_open_folder),
+                            tint = c.accent,
+                        )
                     }
                     // 转标准 zip：只对已完成的包显示（转换后显示"打开转换包"）
                     if (task.convertedPath != null) {
                         IconButton(onClick = { openPath(context, task.convertedPath) }) {
-                            Icon(Icons.Filled.OpenInNew, contentDescription = "打开转换包", tint = c.accent)
+                            Icon(
+                                Icons.Filled.OpenInNew,
+                                contentDescription = stringResource(R.string.mc_download_open_converted),
+                                tint = c.accent,
+                            )
                         }
                     } else {
                         IconButton(onClick = { downloader.convertToStandardZip(task.id) }) {
-                            Icon(Icons.Filled.SettingsBackupRestore, contentDescription = "转标准 zip", tint = c.accent)
+                            Icon(
+                                Icons.Filled.SettingsBackupRestore,
+                                contentDescription = stringResource(R.string.mc_download_convert_zip),
+                                tint = c.accent,
+                            )
                         }
                     }
                 }

@@ -3,6 +3,7 @@ package com.multicomix.android.data
 import android.content.Context
 import com.multicomix.android.BuildConfig
 import com.multicomix.android.MultiComiXApp
+import com.multicomix.android.R
 import com.multicomix.android.ui.Notices
 import com.multicomix.core.tech.UpdateChannel
 import com.multicomix.jm.data.UpdateCheck
@@ -45,7 +46,9 @@ object StartupUpdateCheck {
         if (sp.getString(KEY_LAST_TAG, null) == tag) return@withContext null
         sp.edit().putString(KEY_LAST_TAG, tag).apply()
         withContext(Dispatchers.Main) {
-            Notices.show("有新版本 $tag（当前 ${BuildConfig.VERSION_NAME}），可在发布页查看")
+            Notices.show(
+                app.getString(R.string.mc_update_available, tag, BuildConfig.VERSION_NAME),
+            )
         }
         tag
     }

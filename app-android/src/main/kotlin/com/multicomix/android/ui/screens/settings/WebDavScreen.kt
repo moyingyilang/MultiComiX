@@ -125,8 +125,7 @@ fun WebDavScreen(app: MultiComiXApp, onBack: () -> Unit) {
         }
 
         Text(
-            "地址形如 https://dav.example.com/remote.php/dav/files/用户名（Nextcloud），" +
-                "或 https://dav.jianguoyun.com/dav/（坚果云）。密码请用应用专用密码。",
+            stringResource(R.string.mc_webdav_hint),
             style = MaterialTheme.typography.labelSmall,
         )
 

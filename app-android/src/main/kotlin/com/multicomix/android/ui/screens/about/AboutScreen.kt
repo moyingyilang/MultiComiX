@@ -323,9 +323,9 @@ fun AboutScreen(
             }
 
             if (com.multicomix.android.data.DebugExport.available()) {
-                InfoCard("调试：导出服务端原始响应") {
+                InfoCard(stringResource(R.string.mc_debug_export_title)) {
                     Text(
-                        text = "登录后点下面的按钮，把「历史」和「收藏」的原始 JSON 写到手机「下载/JMNeXt-trace/」。",
+                        text = stringResource(R.string.mc_debug_export_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = c.textSecondary,
                     )
@@ -337,11 +337,19 @@ fun AboutScreen(
                             scope.launch {
                                 val out = com.multicomix.android.data.DebugExport.dumpServerRaw(ctx, repo)
                                 dumping = false
-                                dumpOut = out.joinToString("\n").ifBlank { "没有拿到任何响应（未登录？）" }
+                                dumpOut = out.joinToString("\n").ifBlank {
+                                    ctx.getString(R.string.mc_debug_export_empty)
+                                }
                             }
                         },
                         modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
-                    ) { Text(if (dumping) "导出中…" else "导出原始响应") }
+                    ) {
+                        Text(
+                            stringResource(
+                                if (dumping) R.string.mc_debug_exporting else R.string.mc_debug_export_action,
+                            ),
+                        )
+                    }
                     dumpOut?.let {
                         Text(
                             text = it,
@@ -425,6 +433,5 @@ private fun LinkRow(label: String, onClick: () -> Unit) {
         Text("›", style = MaterialTheme.typography.bodyLarge, color = c.textTertiary)
     }
 }
-
 
 

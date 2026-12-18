@@ -206,10 +206,12 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) : Wallp
                 val url = SystemWallpaperSource.load(appContext)
                 if (url == null) {
                     val why = SystemWallpaperSource.unsupportedReason(appContext)
-                        ?: "读不到系统壁纸，已退回纯色（可查看日志 JmWallpaper）"
+                        ?: appContext.getString(R.string.mc_wallpaper_system_fallback)
                     update { it.copy(url = null, credit = null, error = why) }
                 } else {
-                    update { it.copy(url = url, credit = "系统壁纸", error = null) }
+                    update {
+                        it.copy(url = url, credit = appContext.getString(R.string.mc_wallpaper_system_credit), error = null)
+                    }
                 }
             }
 
@@ -219,12 +221,23 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) : Wallp
                 val w = if (portrait) 1080 else 1920
                 val h = if (portrait) 1920 else 1080
                 val url = "https://picsum.photos/$w/$h?random=${System.nanoTime()}"
-                update { it.copy(url = url, credit = if (portrait) "Picsum 竖图" else "Picsum 横图", error = null) }
+                update {
+                    it.copy(
+                        url = url,
+                        credit = appContext.getString(
+                            if (portrait) R.string.mc_wallpaper_picsum_portrait
+                            else R.string.mc_wallpaper_picsum_landscape,
+                        ),
+                        error = null,
+                    )
+                }
             }
 
             WallpaperMode.Custom -> {
                 if (s.customUrl.isBlank()) {
-                    update { it.copy(url = null, credit = null, error = "还没有填地址") }
+                    update {
+                        it.copy(url = null, credit = null, error = appContext.getString(R.string.mc_wallpaper_no_custom_url))
+                    }
                 } else {
                     update { it.copy(url = s.customUrl, credit = null, error = null) }
                 }
@@ -239,7 +252,12 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) : Wallp
                 update { prev ->
                     next.fold(
                         onSuccess = { it.copy(loading = false) },
-                        onFailure = { prev.copy(loading = false, error = it.message ?: "取图失败") },
+                        onFailure = {
+                            prev.copy(
+                                loading = false,
+                                error = it.message ?: appContext.getString(R.string.mc_wallpaper_fetch_failed),
+                            )
+                        },
                     )
                 }
             }
@@ -274,7 +292,7 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) : Wallp
 
         val pool = readCache(if (wantBing) KEY_BING else KEY_ANIME)
             .ifEmpty { cache }
-            .ifEmpty { throw IllegalStateException("图源没有返回可用地址") }
+            .ifEmpty { throw IllegalStateException(appContext.getString(R.string.mc_wallpaper_no_url)) }
 
         // 轮换：决策抽到共享层的 rotationStep（有单测），这里只负责落盘与取值
         val step = rotationStep(prefs.getInt(KEY_CURSOR, 0), pool, s.url)
@@ -286,7 +304,11 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) : Wallp
 
         return s.copy(
             url = pool[step.index],
-            credit = if (wantBing) prefs.getString(KEY_CREDIT, null) else ANIME_CREDIT,
+            credit = if (wantBing) {
+                prefs.getString(KEY_CREDIT, null)
+            } else {
+                appContext.getString(R.string.mc_wallpaper_anime_credit)
+            },
             error = null,
         )
     }
@@ -295,7 +317,9 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) : Wallp
         val req = Request.Builder().url(BING_API).header("Accept", "application/json").build()
         client.newCall(req).execute().use { resp ->
             val body = resp.body.string()
-            if (!resp.isSuccessful) throw IllegalStateException("Bing 接口 HTTP ${resp.code}")
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(appContext.getString(R.string.mc_wallpaper_bing_http, resp.code))
+            }
             val parsed = JmJson.decodeFromString(BingResponse.serializer(), body)
             fetchedCredit = parsed.copyright
             val portrait = appContext.resources.configuration.orientation ==
@@ -333,7 +357,9 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) : Wallp
             got.onSuccess { return@withContext listOf(it) }
             got.onFailure { failures += "$api: ${it.message}" }
         }
-        throw IllegalStateException("二次元图源都不可用（${failures.joinToString("；")}）")
+        throw IllegalStateException(
+            appContext.getString(R.string.mc_wallpaper_anime_failed, failures.joinToString("；")),
+        )
     }
 
     /** 混合模式下的轮换计数：用游标本身做奇偶，避免再存一个计数器。 */
@@ -406,8 +432,6 @@ class WallpaperStore(context: Context, private val client: OkHttpClient) : Wallp
             "https://t.mwm.moe/pc",
             "https://www.loliapi.com/acg/",
         )
-        private const val ANIME_CREDIT = "二次元图源"
-
         private const val PREFS_NAME = "jm_wallpaper"
         private const val KEY_MODE = "mode"
         private const val KEY_URL = "url"

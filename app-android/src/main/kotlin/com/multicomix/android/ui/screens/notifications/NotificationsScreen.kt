@@ -190,7 +190,7 @@ private fun NotificationCard(
                     Box16(c.accent)
                 }
                 Text(
-                    text = if (item.typeText == NotificationItem.TYPE_COMIC_FOLLOW) stringResource(R.string.notif_type_tracking) else (item.titleText ?: "站内通知"),
+                    text = if (item.typeText == NotificationItem.TYPE_COMIC_FOLLOW) stringResource(R.string.notif_type_tracking) else (item.titleText ?: stringResource(R.string.mc_notif_site)),
                     style = MaterialTheme.typography.bodyLarge,
                     color = c.text,
                 )

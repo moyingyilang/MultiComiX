@@ -12,6 +12,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.multicomix.android.MultiComiXApp
+import com.multicomix.android.R
 import com.multicomix.android.data.prefs.AppPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,7 +95,7 @@ object SerialNotify {
             manager.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
-                    "连载更新",
+                    context.getString(R.string.mc_notif_channel_serial),
                     // DEFAULT 而不是 HIGH：这是"有空看看"的提醒，不是需要立刻打断用户的事
                     NotificationManager.IMPORTANCE_DEFAULT,
                 )
@@ -107,10 +108,10 @@ object SerialNotify {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         }
-        val text = "你追的连载有 $count 条新通知"
+        val text = context.getString(R.string.mc_notif_serial_text, count)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("连载更新")
+            .setContentTitle(context.getString(R.string.mc_notif_channel_serial))
             .setContentText(text)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)

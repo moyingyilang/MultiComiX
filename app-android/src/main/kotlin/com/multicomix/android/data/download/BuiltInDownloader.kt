@@ -3,6 +3,7 @@ package com.multicomix.android.data.download
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.multicomix.android.R
 import com.multicomix.core.tech.DownloadPhase
 import com.multicomix.core.tech.DownloadRequest
 import com.multicomix.core.tech.DownloadService
@@ -216,7 +217,10 @@ class BuiltInDownloader(
             }.onFailure { e ->
                 _tasks.update { list ->
                     list.map {
-                        if (it.id == id) it.copy(state = State.Done, error = "转换失败，文件可能已损坏") else it
+                        if (it.id == id) it.copy(
+                            state = State.Done,
+                            error = context.getString(R.string.mc_download_conversion_failed),
+                        ) else it
                     }
                 }
             }
@@ -249,7 +253,7 @@ class BuiltInDownloader(
                 }.build()
                 client.newCall(request).execute().use { resp ->
                     if (!resp.isSuccessful) error("HTTP ${resp.code}")
-                    val body = resp.body ?: error("空响应")
+                    val body = resp.body ?: error(context.getString(R.string.mc_download_empty_response))
                     val total = body.contentLength()
                     body.byteStream().use { input ->
                         FileOutputStream(part).use { out ->
@@ -289,7 +293,10 @@ class BuiltInDownloader(
                 runCatching { part.delete() }
                 _tasks.update { list ->
                     list.map {
-                        if (it.id == task.id) it.copy(state = State.Failed, error = e.message ?: "下载失败") else it
+                        if (it.id == task.id) it.copy(
+                            state = State.Failed,
+                            error = e.message ?: context.getString(R.string.mc_download_failed),
+                        ) else it
                     }
                 }
             }
